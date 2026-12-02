@@ -17,22 +17,54 @@ internal sealed class ReplayInventoryTimeline(ReplayInventorySnapshot[] snapshot
     public bool? Helmet { get; private set; }
     public bool? Defuser { get; private set; }
 
+    internal static bool WouldDisplaceRecordedPrimary(ReplayInventorySnapshot[] snapshots,
+        uint tick, int activeDef, int heldDef, int incomingDef)
+    {
+        if (heldDef <= 0 || incomingDef <= 0 || incomingDef == heldDef || incomingDef == activeDef)
+            return false;
+
+        // Receives run inside engine simulation. The managed inventory consumer
+        // may not have advanced yet, and completed grants are removed from its queue.
+        var next = FirstSnapshotAfter(snapshots, tick);
+        var protectsHeld = activeDef == heldDef;
+        if (next > 0)
+        {
+            foreach (var item in snapshots[next - 1].WeaponDefCounts)
+            {
+                if (item.WeaponDefIndex == incomingDef) return false;
+                if (item.WeaponDefIndex == heldDef) protectsHeld = true;
+            }
+        }
+        return protectsHeld;
+    }
+
     public void Start(uint cursor)
     {
-        _next = 0;
-        ReplayInventorySnapshot? initial = null;
+        _next = FirstSnapshotAfter(snapshots, cursor);
         PendingWeapons.Clear();
         _snapshotCounts.Clear();
         ClearGear();
-        while (_next < snapshots.Length && snapshots[_next].TickIndex <= cursor)
-            initial = snapshots[_next++];
-        if (initial == null)
+        if (_next == 0)
             return;
+        var initial = snapshots[_next - 1];
         foreach (var item in initial.WeaponDefCounts)
             if (item.Count > 0) PendingWeapons[item.WeaponDefIndex] = item.Count;
         Armor = initial.ArmorValue;
         Helmet = initial.HasHelmet;
         Defuser = initial.HasDefuser;
+    }
+
+    private static int FirstSnapshotAfter(ReplayInventorySnapshot[] snapshots, uint tick)
+    {
+        var lo = 0;
+        var hi = snapshots.Length;
+        while (lo < hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            if (snapshots[mid].TickIndex <= tick) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
     }
 
     public bool Advance(uint cursor)

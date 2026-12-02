@@ -22,7 +22,7 @@
 namespace
 {
     constexpr int kBotControllerAbiMajor = 22;
-    constexpr int kBotControllerAbiMinor = 1;
+    constexpr int kBotControllerAbiMinor = 2;
     constexpr uint64_t kCapabilityAvatarPublication = 1ULL << 18;
     constexpr uint64_t kCapabilityReplaySlotState = 1ULL << 0;
     constexpr uint64_t kCapabilityStartReplayAt = 1ULL << 1;
@@ -521,6 +521,13 @@ extern "C" __declspec(dllexport) int DtrController_GetReplaySlotState(
     if (!out)
         return -1;
     return BotController::MotionRecorder::GetReplaySlotState(slot, *out) ? 0 : -1;
+}
+
+extern "C" __declspec(dllexport) int DtrController_GetReplaySimulationWeapon(int slot, int *weaponDefIndex)
+{
+    if (!weaponDefIndex)
+        return -1;
+    return BotController::MotionRecorder::GetReplaySimulationWeapon(slot, *weaponDefIndex);
 }
 
 // Copy the tick currently being replayed (for C# to drive weapon/fire).

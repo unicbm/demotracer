@@ -7,6 +7,11 @@ ABI 22.1 adds `DtrController_FindMetamodPlugin(library)`: on the game thread,
 query a library basename without its extension and receive its running/paused
 Metamod plugin ID, or zero if absent. Hider switching uses this registration
 state instead of DLL residency.
+ABI 22.2 adds `DtrController_GetReplaySimulationWeapon(slot, &weaponDefIndex)`.
+On the game thread it returns the zero-based frame used by native weapon
+selection, or -1 when unavailable. The recorded weapon definition can be -1
+even on a valid frame. While playing, `GetReplaySlotState` continues to
+report the frame at `max(0, cursor - 1)`.
 
 ## Build and install
 

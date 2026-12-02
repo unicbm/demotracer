@@ -84,27 +84,9 @@ public sealed partial class DemoTracerPlugin
         var replayWriteEpoch = CurrentReplayWriteEpoch(slot);
 
         var targetItems = BuildLoadoutItemCounts(replay.Loadout);
-        var primarySync = SyncTargetWeaponSlot(
-            player,
-            targetItems,
-            ReplayWeaponSlot.Primary,
-            itemName => GetReplayWeaponSlot(itemName) == ReplayWeaponSlot.Primary,
-            playerUserId,
-            replayWriteEpoch);
-        var secondarySync = SyncTargetWeaponSlot(
-            player,
-            targetItems,
-            ReplayWeaponSlot.Secondary,
-            itemName => GetReplayWeaponSlot(itemName) == ReplayWeaponSlot.Secondary,
-            playerUserId,
-            replayWriteEpoch);
-        GiveMissingLoadoutItems(
-            player,
-            targetItems,
-            itemName => GetReplayWeaponSlot(itemName) is not ReplayWeaponSlot.Primary
-                and not ReplayWeaponSlot.Secondary
-                and not ReplayWeaponSlot.Knife
-                and not ReplayWeaponSlot.C4);
+        var primarySync = SyncTargetWeaponSlot(player, targetItems, ReplayWeaponSlot.Primary, playerUserId, replayWriteEpoch);
+        var secondarySync = SyncTargetWeaponSlot(player, targetItems, ReplayWeaponSlot.Secondary, playerUserId, replayWriteEpoch);
+        GiveMissingLoadoutItems(player, targetItems);
 
         var pendingWeaponSync = primarySync == ReplayWeaponSlotSyncStatus.Pending ||
                                 secondarySync == ReplayWeaponSlotSyncStatus.Pending;
@@ -279,11 +261,14 @@ public sealed partial class DemoTracerPlugin
         CCSPlayerController player,
         Dictionary<string, int> targetItems,
         ReplayWeaponSlot slot,
-        Func<string, bool> predicate,
         int playerUserId,
         long replayWriteEpoch)
     {
-        var targetItem = BestTargetSlotItem(targetItems, predicate);
+        var targetItem = targetItems.Keys
+            .Where(name => GetReplayWeaponSlot(name) == slot)
+            .OrderByDescending(WeaponClassValue)
+            .ThenBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
         var pawn = player.PlayerPawn.Value;
         if (pawn == null || !pawn.IsValid || pawn.WeaponServices == null)
         {
@@ -365,13 +350,15 @@ public sealed partial class DemoTracerPlugin
 
     private void GiveMissingLoadoutItems(
         CCSPlayerController player,
-        Dictionary<string, int> targetItems,
-        Func<string, bool> predicate)
+        Dictionary<string, int> targetItems)
     {
         var currentItems = CountCurrentLoadoutItems(player);
-        foreach (var (itemName, targetCount) in targetItems.Where(pair => predicate(pair.Key)).ToList())
+        foreach (var (itemName, targetCount) in targetItems)
         {
-            var missingCount = Math.Max(0, targetCount - currentItems.GetValueOrDefault(itemName));
+            if (GetReplayWeaponSlot(itemName) is ReplayWeaponSlot.Primary or ReplayWeaponSlot.Secondary
+                or ReplayWeaponSlot.Knife or ReplayWeaponSlot.C4)
+                continue;
+            var missingCount = targetCount - currentItems.GetValueOrDefault(itemName).Count;
             for (var i = 0; i < missingCount; i++)
                 TryGiveNamedItem(player, itemName);
         }

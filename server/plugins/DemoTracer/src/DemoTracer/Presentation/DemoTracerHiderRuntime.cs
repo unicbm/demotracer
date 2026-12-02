@@ -17,7 +17,6 @@ namespace DemoTracer;
 
 public sealed partial class DemoTracerPlugin
 {
-    private const int MinimumBotControllerAbiMinor = 1;
     private const string OriginalHiderPath = "addons/BotHider/bin/win64/BotHider";
     private const string ReplayHiderPath = "addons/dtr-hider/bin/win64/dtr-hider";
     private CounterStrikeSharp.API.Modules.Timers.Timer? _hiderSwitchTimer;
@@ -38,10 +37,11 @@ public sealed partial class DemoTracerPlugin
 
     private bool EnsureHiderForCommand(CommandInfo command, string? deferredCommand = null, Action<string>? onFailure = null)
     {
-        if (BotControllerNative.AbiInfo.AbiMinor < MinimumBotControllerAbiMinor)
+        if (!BotControllerNative.IsCompatible)
         {
-            onFailure?.Invoke("dtr-controller ABI 22.1+ required");
-            command.ReplyToCommand("[DTR ERR] Hider switching requires a matching dtr-controller with native ABI 22.1 or newer.");
+            var message = $"Matching dtr-controller required ({BotControllerNative.ExpectedAbiVersion}.{BotControllerNative.MinimumAbiMinor}+).";
+            onFailure?.Invoke(message);
+            command.ReplyToCommand($"[DTR ERR] {message}");
             return false;
         }
         if (_hiderSwitchTimer != null)

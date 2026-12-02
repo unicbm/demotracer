@@ -19,7 +19,11 @@ public sealed class BotControllerRuntimeReadyTests
     [Fact]
     public void MatchingAbiDoesNotAdmitAnUninitializedLibrary()
     {
-        var info = new BotControllerAbiInfo { AbiMajor = BotControllerNative.ExpectedAbiVersion };
+        var info = new BotControllerAbiInfo
+        {
+            AbiMajor = BotControllerNative.ExpectedAbiVersion,
+            AbiMinor = BotControllerNative.MinimumAbiMinor
+        };
         Assert.False(BotControllerNative.IsRuntimeReady(info));
 
         // The old DLL advertised its compiled-in capabilities even before
@@ -28,6 +32,10 @@ public sealed class BotControllerRuntimeReadyTests
         Assert.False(BotControllerNative.IsRuntimeReady(info));
 
         info.Capabilities = BotControllerNative.RequiredCapabilityMask;
+        Assert.True(BotControllerNative.IsRuntimeReady(info));
+        info.AbiMinor--;
+        Assert.False(BotControllerNative.IsRuntimeReady(info)); // Missing the simulation weapon query.
+        info.AbiMinor += 2;
         Assert.True(BotControllerNative.IsRuntimeReady(info));
         info.AbiMajor--;
         Assert.False(BotControllerNative.IsRuntimeReady(info));

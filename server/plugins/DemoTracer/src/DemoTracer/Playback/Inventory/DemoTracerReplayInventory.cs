@@ -86,8 +86,7 @@ public sealed partial class DemoTracerPlugin
             if (!targets.Keys.Any(name => GetReplayWeaponSlot(name) == weaponSlot) &&
                 !_session.PendingWeaponSlotReplacements.ContainsKey((slot, weaponSlot)))
                 continue;
-            var status = SyncTargetWeaponSlot(player, targets, weaponSlot,
-                name => GetReplayWeaponSlot(name) == weaponSlot, userId, epoch);
+            var status = SyncTargetWeaponSlot(player, targets, weaponSlot, userId, epoch);
             if (status != ReplayWeaponSlotSyncStatus.Complete) continue;
             foreach (var def in timeline.PendingWeapons.Keys.ToArray())
                 if (TryGetWeaponClassByDefIndex(def, out var name) && GetReplayWeaponSlot(name) == weaponSlot)

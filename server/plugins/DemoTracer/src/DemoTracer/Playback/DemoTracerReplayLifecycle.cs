@@ -163,10 +163,8 @@ public sealed partial class DemoTracerPlugin
         StopVoiceTestPlayback(reason, printSummary: false);
         StopChatPlayback(reason);
         foreach (var slot in _session.LoadedSlots.ToArray())
-        {
-            BotControllerNative.StopReplay(slot);
-            ReleaseReplaySlot(slot, reason);
-        }
+            StopReplaySlot(slot, reason);
+
         ClearStoppedReplayExecutionState();
         ClearReplayCrosshairPresentation();
         RestoreAllReplayBotViewmodels();

@@ -11,6 +11,7 @@ namespace DemoTracer;
 internal static partial class BotControllerNative
 {
     public const int ExpectedAbiVersion = 22;
+    public const int MinimumAbiMinor = 2;
     public const uint RecFormatVersion = 12;
     public const uint MinRecFormatVersion = 12;
     public const int MovementSnapshotByteSize = 92;

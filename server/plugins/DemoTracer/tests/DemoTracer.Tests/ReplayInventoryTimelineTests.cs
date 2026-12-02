@@ -17,6 +17,20 @@ public sealed class ReplayInventoryTimelineTests
         };
 
     [Theory]
+    [InlineData(9, 13, 13, 7, true)]   // Galil selected, unsolicited AK.
+    [InlineData(9, 42, 13, 7, true)]   // Galil stowed while holding a knife.
+    [InlineData(10, 42, 13, 7, false)] // Recorded primary changes on this frame.
+    [InlineData(9, 42, 13, 13, false)]
+    [InlineData(9, 42, 0, 7, false)]
+    [InlineData(0, 42, 13, 7, false)]  // Before the first inventory observation.
+    [InlineData(0, 13, 13, 7, true)]   // Active weapon alone is sufficient evidence.
+    public void PrimaryReceiveUsesInventoryAtTheReplayFrame(uint tick, int active, int held, int candidate, bool block)
+    {
+        var snapshots = new[] { At(1, [13, 42], [13]), At(10, [7, 42], [7]) };
+        Assert.Equal(block, ReplayInventoryTimeline.WouldDisplaceRecordedPrimary(snapshots, tick, active, held, candidate));
+    }
+
+    [Theory]
     [InlineData(0, false)]
     [InlineData(99, false)]
     [InlineData(100, true)]
@@ -117,8 +131,15 @@ public sealed class ReplayInventoryTimelineTests
     [InlineData(1, 2, 2)]
     [InlineData(1, 1, 1)]
     [InlineData(2, 1, 2)]
+    [InlineData(2, 0, 2)] // Two attached entities, no usable ammo observation.
+    [InlineData(2, 2, 2)] // Both handles report the same shared ammo pool.
     [InlineData(1, -1, 1)]
     [InlineData(0, 2, 0)]
     public void UtilityCountUsesAmmoForStackedFlashbangs(int entities, int ammo, int expected)
-        => Assert.Equal(expected, DemoTracerPlugin.ObservedUtilityCount(entities, ammo));
+    {
+        var count = new DemoTracerPlugin.ObservedItemCount();
+        for (var i = 0; i < entities; i++)
+            count.AddEntity(ammo);
+        Assert.Equal(expected, count.Count);
+    }
 }

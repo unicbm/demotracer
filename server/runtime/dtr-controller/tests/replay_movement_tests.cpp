@@ -265,6 +265,34 @@ namespace
         Check(initializations == 4, "loop did not initialize next playback pass");
     }
 
+    void SimulationWeaponUsesSelectionFrame()
+    {
+        Reset();
+        auto ticks = Ticks();
+        ticks[0].weaponDefIndex = 13;
+        ticks[1].weaponDefIndex = 7;
+        ticks[2].weaponDefIndex = -1;
+        Check(mr::LoadReplay(slot, ticks.data(), static_cast<int>(ticks.size()), nullptr, 0),
+              "load weapon transition");
+        int def = 0;
+        Check(mr::GetReplaySimulationWeapon(-1, def) == -1 && def == -1, "invalid slot returned a weapon");
+        Check(mr::GetReplaySimulationWeapon(slot, def) == -1 && def == -1, "idle slot returned a weapon");
+        Check(mr::StartReplay(slot, false), "start weapon transition");
+        Check(mr::GetReplaySimulationWeapon(slot, def) == 0 && def == 13, "wrong first simulation weapon");
+        Prepare();
+        mr::OnReplayCommit(slot, services.data());
+        mr::ReplaySlotState applied{};
+        Check(mr::GetReplaySlotState(slot, applied) && applied.currentTickIndex == 0 && applied.weaponDefIndex == 13,
+              "applied state advanced past the last committed frame");
+        Check(mr::GetReplaySimulationWeapon(slot, def) == 1 && def == 7, "selection lagged behind the weapon switch");
+        Prepare();
+        mr::OnReplayCommit(slot, services.data());
+        Check(mr::GetReplaySimulationWeapon(slot, def) == 2 && def == -1, "unknown weapon hid a valid frame");
+        Prepare();
+        mr::OnReplayCommit(slot, services.data());
+        Check(mr::GetReplaySimulationWeapon(slot, def) == -1 && def == -1, "finished replay exposed a weapon frame");
+    }
+
     void RepeatedWeaponSelection()
     {
         namespace source = BotController::ReplaySourceState;
@@ -699,6 +727,7 @@ int main()
 {
     ContinuousInputAndEngineOutput();
     StartSeekLoopAndHeldResume();
+    SimulationWeaponUsesSelectionFrame();
     RepeatedWeaponSelection();
     FinishAndHumanTakeover();
     InitializationFailureDoesNotConsumeBoundary();

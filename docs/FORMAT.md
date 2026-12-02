@@ -16,7 +16,7 @@ velocities from positions.
 - Manifest ABI: 20; manifest `format_version`: 13.
 - Embedded replay blocks: v12, magic `CSDTRREC`; existing section encoding is unchanged.
 - High-fidelity metadata writer: schema 5; reader accepts 4 and 5.
-- BotController native ABI: 22; companion API: 7. Container storage does not change these interfaces.
+- BotController native ABI: 22.2; companion API: 7. Container storage does not change these interfaces.
 
 The GUI and playback bundle must match. Legacy v12 / ABI 19 directories can be
 explicitly upgraded from the library menu without the original demo. Upgrade

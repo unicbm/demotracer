@@ -27,11 +27,17 @@ public sealed partial class DemoTracerPlugin
     private void StopOneSlot(CommandInfo command, int slot, string reason)
     {
         StopVoiceTestPlayback(reason, printSummary: false);
-        var ok = BotControllerNative.StopReplay(slot);
-        ReleaseReplaySlot(slot, reason);
+        var ok = StopReplaySlot(slot, reason);
         command.ReplyToCommand(ok
             ? $"[DTR OK] stopped slot {slot}"
             : $"[DTR ERR] failed to stop slot {slot}");
+    }
+
+    private bool StopReplaySlot(int slot, string reason, ReplayReleaseKind releaseKind = ReplayReleaseKind.Immediate)
+    {
+        var stopped = BotControllerNative.StopReplay(slot);
+        ReleaseReplaySlot(slot, reason, releaseKind);
+        return stopped;
     }
 
     private void RemoveReplaySlot(

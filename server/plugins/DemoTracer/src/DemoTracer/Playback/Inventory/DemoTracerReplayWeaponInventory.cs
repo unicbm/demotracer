@@ -24,12 +24,24 @@ namespace DemoTracer;
 
 public sealed partial class DemoTracerPlugin
 {
-    internal static int ObservedUtilityCount(int entityCount, int? ammoCount)
-        => entityCount <= 0 ? 0 : Math.Max(entityCount, ammoCount ?? 0);
-
-    private Dictionary<string, int> CountCurrentLoadoutItems(CCSPlayerController player)
+    internal struct ObservedItemCount
     {
-        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private int _entities;
+        private int _ammo;
+
+        public readonly int Count => Math.Max(_entities, _ammo);
+
+        public void AddEntity(int ammoCount)
+        {
+            _entities++;
+            // Stacked grenades of the same type share the pawn's ammo counter.
+            _ammo = Math.Max(_ammo, ammoCount);
+        }
+    }
+
+    private Dictionary<string, ObservedItemCount> CountCurrentLoadoutItems(CCSPlayerController player)
+    {
+        var counts = new Dictionary<string, ObservedItemCount>(StringComparer.OrdinalIgnoreCase);
         var pawn = player.PlayerPawn.Value;
         if (pawn?.WeaponServices == null)
             return counts;
@@ -45,18 +57,9 @@ public sealed partial class DemoTracerPlugin
             if (slot is ReplayWeaponSlot.Knife or ReplayWeaponSlot.C4 or ReplayWeaponSlot.Other)
                 continue;
 
-            if (slot == ReplayWeaponSlot.Utility)
-            {
-                int? ammoCount = TryReadReplayUtilityAmmoCount(pawn, weapon, out var observedAmmo)
-                    ? observedAmmo
-                    : null;
-                counts[itemName] = Math.Max(
-                    counts.GetValueOrDefault(itemName),
-                    ObservedUtilityCount(1, ammoCount));
-                continue;
-            }
-
-            counts[itemName] = counts.GetValueOrDefault(itemName) + 1;
+            var count = counts.GetValueOrDefault(itemName);
+            count.AddEntity(ReadReplayUtilityAmmoCount(pawn, weapon, slot));
+            counts[itemName] = count;
         }
         return counts;
     }
@@ -67,8 +70,8 @@ public sealed partial class DemoTracerPlugin
         if (pawn?.WeaponServices == null)
             return 0;
 
-        var entityCount = 0;
-        int? ammoCount = null;
+        var count = new ObservedItemCount();
+        var slot = GetReplayWeaponSlot(className);
         foreach (var handle in pawn.WeaponServices.MyWeapons)
         {
             var weapon = handle.Value;
@@ -78,44 +81,31 @@ public sealed partial class DemoTracerPlugin
                 continue;
             }
 
-            entityCount++;
-            if (!ammoCount.HasValue &&
-                GetReplayWeaponSlot(className) == ReplayWeaponSlot.Utility &&
-                TryReadReplayUtilityAmmoCount(pawn, weapon, out var observedAmmo))
-            {
-                ammoCount = observedAmmo;
-            }
+            count.AddEntity(ReadReplayUtilityAmmoCount(pawn, weapon, slot));
         }
 
-        return GetReplayWeaponSlot(className) == ReplayWeaponSlot.Utility
-            ? ObservedUtilityCount(entityCount, ammoCount)
-            : entityCount;
+        return count.Count;
     }
 
-    private static bool TryReadReplayUtilityAmmoCount(
-        CCSPlayerPawn pawn,
-        CBasePlayerWeapon weapon,
-        out int ammoCount)
+    private static int ReadReplayUtilityAmmoCount(CCSPlayerPawn pawn, CBasePlayerWeapon weapon, ReplayWeaponSlot slot)
     {
-        ammoCount = 0;
+        if (slot != ReplayWeaponSlot.Utility)
+            return 0;
+
         try
         {
             var weaponServices = pawn.WeaponServices?.As<CCSPlayer_WeaponServices>();
             var weaponData = weapon.VData;
             if (weaponServices == null || weaponData == null)
-                return false;
+                return 0;
 
             var ammo = weaponServices.Ammo;
             var ammoType = weaponData.PrimaryAmmoType;
-            if (ammoType >= ammo.Length)
-                return false;
-
-            ammoCount = ammo[ammoType];
-            return true;
+            return ammoType < ammo.Length ? ammo[ammoType] : 0;
         }
         catch
         {
-            return false;
+            return 0;
         }
     }
 

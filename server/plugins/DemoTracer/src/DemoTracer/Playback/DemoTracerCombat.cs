@@ -29,8 +29,7 @@ public sealed partial class DemoTracerPlugin
                 if (!_session.ReplaySlots.IsPlaying(slot))
                     continue;
 
-                BotControllerNative.StopReplay(slot);
-                ReleaseReplaySlot(slot, reason, ReplayReleaseKind.Handoff);
+                StopReplaySlot(slot, reason, ReplayReleaseKind.Handoff);
                 stopped++;
             }
         }

@@ -7,6 +7,7 @@
 | 范围 | 文件 | 内容 |
 | --- | --- | --- |
 | dtr-controller | [gamedata.json](../server/runtime/dtr-controller/configs/addons/dtr-controller/gamedata.json) | server 签名、私有偏移、移动服务虚表槽 |
+| Playback 武器接收 | [DemoTracerWeaponReceive.cs](../server/plugins/DemoTracer/src/DemoTracer/Playback/Inventory/DemoTracerWeaponReceive.cs) | Windows 武器服务的 Bot 接收偏好入口，在原生替换主武器前检查当前录像库存 |
 | dtr-hider | [gamedata.json](../server/runtime/dtr-hider/configs/addons/dtr-hider/gamedata.json) | server / engine2 签名、客户端列表和身份字段布局 |
 | 独立 BotRandomizer | [BotRandomizerItems.cs](../server/runtime/BotRandomizer/BotRandomizerItems.cs) | attribute writer 与 item-view constructor 的内联签名 |
 | 动态 Schema | [version_targets.cpp](../server/runtime/dtr-controller/src/common/version_targets.cpp) | 必需字段解析；不把运行时结果另抄成固定偏移 |

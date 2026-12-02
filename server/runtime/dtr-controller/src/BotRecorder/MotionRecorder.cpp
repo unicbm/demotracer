@@ -671,13 +671,16 @@ namespace BotController
             return true;
         }
 
-        int ReplayWeaponDefForSimulation(int slot)
+        int GetReplaySimulationWeapon(int slot, int &weaponDefIndex)
         {
-            if (!ValidSlot(slot) || !IsReplaying(slot))
+            weaponDefIndex = -1;
+            if (!IsReplaying(slot))
                 return -1;
             const ReplayState &p = g_rep[slot];
             const int cursor = CurrentSimulationIndex(p);
-            return cursor < 0 ? -1 : p.frames.ticks[cursor].weaponDefIndex;
+            if (cursor >= 0)
+                weaponDefIndex = p.frames.ticks[cursor].weaponDefIndex;
+            return cursor;
         }
 
         bool ReplayCommandFrameForSimulation(int slot, ReplayCommandFrame &out)

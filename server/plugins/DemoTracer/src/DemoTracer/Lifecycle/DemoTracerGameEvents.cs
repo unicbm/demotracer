@@ -281,8 +281,7 @@ public sealed partial class DemoTracerPlugin
         {
             if (_session.ReplaySlots.IsPlaying(victim.Slot))
             {
-                BotControllerNative.StopReplay(victim.Slot);
-                ReleaseReplaySlot(victim.Slot, "replay_target_death");
+                StopReplaySlot(victim.Slot, "replay_target_death");
                 _ = SyncBotHiderPresentationLease(announce: false, forceReplace: true);
             }
             else if (_retainedReplayViewmodelSlots.Contains(victim.Slot))

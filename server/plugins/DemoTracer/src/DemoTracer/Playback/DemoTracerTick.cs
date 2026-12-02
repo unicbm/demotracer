@@ -67,15 +67,13 @@ public sealed partial class DemoTracerPlugin
             // other participants. Death and takeover end that ownership now.
             if (!IsReplaySlotStillSafe(slot, playerSnapshot))
             {
-                BotControllerNative.StopReplay(slot);
-                ReleaseReplaySlot(slot, "unsafe_replay_target");
+                StopReplaySlot(slot, "unsafe_replay_target");
                 continue;
             }
             if (playerSnapshot.TryGetSlot(slot, out var replayPlayer) &&
                 replayPlayer is { IsValid: true, PawnIsAlive: false })
             {
-                BotControllerNative.StopReplay(slot);
-                ReleaseReplaySlot(slot, "dead_replay_target");
+                StopReplaySlot(slot, "dead_replay_target");
                 continue;
             }
             if (HandoffIncludesContact(_handoffMode) &&

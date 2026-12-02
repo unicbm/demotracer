@@ -61,8 +61,8 @@ namespace BotController
 
         static bool ReplayAllowsWeaponSelection(int slot, void *weapon)
         {
-            const int desiredDef = MotionRecorder::ReplayWeaponDefForSimulation(slot);
-            if (desiredDef < 0)
+            int desiredDef;
+            if (MotionRecorder::GetReplaySimulationWeapon(slot, desiredDef) < 0 || desiredDef < 0)
                 return false;
 
             const int selectedDef = ReadDefIndex(weapon);

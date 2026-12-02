@@ -125,6 +125,9 @@ internal static partial class BotControllerNative
         out NativeReplaySlotState state);
 
     [DllImport("dtr-controller", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int DtrController_GetReplaySimulationWeapon(int slot, out int weaponDefIndex);
+
+    [DllImport("dtr-controller", CallingConvention = CallingConvention.Cdecl)]
     private static extern int DtrController_SwitchBotWeapon(int slot, int defIndex);
 
     [DllImport("dtr-controller", CallingConvention = CallingConvention.Cdecl)]

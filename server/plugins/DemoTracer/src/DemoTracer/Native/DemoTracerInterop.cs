@@ -35,16 +35,16 @@ internal static partial class BotControllerNative
         }
     }
 
-    public static bool IsCompatible => AbiVersion == ExpectedAbiVersion;
+    public static bool IsCompatible => IsCompatibleAbi(AbiInfo);
+
+    private static bool IsCompatibleAbi(BotControllerAbiInfo info)
+        => info.AbiMajor == ExpectedAbiVersion && info.AbiMinor >= MinimumAbiMinor;
 
     public static bool IsReady => IsRuntimeReady(AbiInfo);
 
     internal static bool IsRuntimeReady(BotControllerAbiInfo info)
-        => info.AbiMajor == ExpectedAbiVersion &&
+        => IsCompatibleAbi(info) &&
            (info.Capabilities & RequiredCapabilityMask) == RequiredCapabilityMask;
-
-    public static ulong MissingRequiredCapabilities
-        => RequiredCapabilityMask & ~Capabilities;
 
     public static bool WriteLeftHandDesired { get; set; } = true;
 
@@ -151,8 +151,9 @@ internal static partial class BotControllerNative
         get
         {
             var abiInfo = AbiInfo;
-            return $"expected_abi={ExpectedAbiVersion} runtime_abi={AbiVersion} abi_minor={abiInfo.AbiMinor} " +
-                   $"compatible={IsCompatible} ready={IsRuntimeReady(abiInfo)} caps=0x{Capabilities:X} missing=0x{MissingRequiredCapabilities:X} " +
+            var missing = RequiredCapabilityMask & ~abiInfo.Capabilities;
+            return $"expected_abi={ExpectedAbiVersion} min_abi_minor={MinimumAbiMinor} runtime_abi={abiInfo.AbiMajor} abi_minor={abiInfo.AbiMinor} " +
+                   $"compatible={IsCompatibleAbi(abiInfo)} ready={IsRuntimeReady(abiInfo)} caps=0x{abiInfo.Capabilities:X} missing=0x{missing:X} " +
                    $"build={BuildId} " +
                    $"voice_send={VoiceStatusText} " +
                    $"release_replay_buffer={HasReleaseReplayBufferCapability} " +
@@ -397,6 +398,12 @@ internal static partial class BotControllerNative
             ? new ReplayState(state.Cursor, state.Total, state.Playing != 0,
                 state.CurrentTickIndex, state.WeaponDefIndex, state.NumSubtick)
             : ReplayState.Empty;
+
+    public static bool TryGetReplaySimulationWeapon(int slot, out int tick, out int weaponDefIndex)
+    {
+        tick = DtrController_GetReplaySimulationWeapon(slot, out weaponDefIndex);
+        return tick >= 0;
+    }
 
     public static bool SwitchBotWeapon(int slot, int defIndex)
         => ValidSlot(slot) && DtrController_SwitchBotWeapon(slot, defIndex) == 0;

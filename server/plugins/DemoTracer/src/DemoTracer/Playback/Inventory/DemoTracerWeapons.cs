@@ -37,17 +37,6 @@ public sealed partial class DemoTracerPlugin
         return counts;
     }
 
-    private static string? BestTargetSlotItem(
-        Dictionary<string, int> targetItems,
-        Func<string, bool> predicate)
-    {
-        return targetItems.Keys
-            .Where(predicate)
-            .OrderByDescending(WeaponClassValue)
-            .ThenBy(itemName => itemName, StringComparer.OrdinalIgnoreCase)
-            .FirstOrDefault();
-    }
-
     private static bool WeaponClassMatches(string actual, string expected)
     {
         actual = NormalizeWeaponClassName(actual);

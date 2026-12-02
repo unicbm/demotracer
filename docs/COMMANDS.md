@@ -110,6 +110,9 @@ applies demo loadouts and active weapon switching. Balance alignment writes only
 `m_iAccount` value once when the corresponding DTR round starts; missing
 evidence is left untouched.
 
+While replay owns weapon selection, a bot keeps its recorded primary when offered an
+unplanned replacement, including while holding a knife. Handoff restores native pickup preferences.
+
 Grenades use normal throws and engine physics without birth-position or velocity correction.
 
 ### Identity and Presentation

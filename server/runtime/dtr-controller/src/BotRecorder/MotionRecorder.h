@@ -250,8 +250,8 @@ namespace BotController
         int ReplayTotal(int slot);  // loaded tick count
         bool GetReplaySlotState(int slot, ReplaySlotState &out);
 
-        // Current tick being applied this server tick
-        int ReplayWeaponDefForSimulation(int slot);
+        // Game thread: frame used by weapon selection, or -1 if idle.
+        int GetReplaySimulationWeapon(int slot, int &weaponDefIndex);
         bool ReplayCommandFrameForSimulation(int slot, ReplayCommandFrame &out);
         // Snapshot to return from replay-owned eye-angle getters. This uses
         // the last post view prepared by FinishMove when available, so camera

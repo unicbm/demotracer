@@ -25,7 +25,7 @@ namespace DemoTracer;
 public sealed partial class DemoTracerPlugin : BasePlugin
 {
     public override string ModuleName => "DemoTracer";
-    public override string ModuleVersion => "1.6.17";
+    public override string ModuleVersion => "1.6.18";
     public override string ModuleAuthor => "unicbm";
     public override string ModuleDescription => "Trace CS2 demos into bot-executable route replays.";
 
@@ -98,6 +98,8 @@ public sealed partial class DemoTracerPlugin : BasePlugin
         OnPlaybackLoaded();
         ConfigureNativeSafetyOffsets();
         StartPresentationLifetime();
+        _weaponReceivePreference = new(WeaponReceivePreferenceSignature);
+        _weaponReceivePreference.Hook(OnWeaponReceivePreference, HookMode.Pre);
         Server.PrintToConsole("dtr: CSS control plugin loaded");
     }
 
@@ -113,6 +115,7 @@ public sealed partial class DemoTracerPlugin : BasePlugin
 
     public override void Unload(bool hotReload)
     {
+        _weaponReceivePreference?.Unhook(OnWeaponReceivePreference, HookMode.Pre);
         OnPlaybackUnloading();
         CancelHiderSwitch();
         try
