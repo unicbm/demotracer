@@ -14,24 +14,29 @@ public sealed partial class DemoTracerPlugin
 {
     private void HandoffActiveReplays(string reason, int triggerSlot = -1, bool forceAll = false)
     {
-        if (!forceAll && triggerSlot < 0 && !_handoffAllSlots)
+        var singleSlot = !forceAll && !_handoffAllSlots;
+        if (_session.ReplaySlots.PlayingCount == 0 ||
+            (singleSlot && !_session.ReplaySlots.IsPlaying(triggerSlot)))
             return;
 
         var stopped = 0;
-        var slots = (!forceAll && !_handoffAllSlots && triggerSlot >= 0)
-            ? [triggerSlot]
-            : _session.LoadedSlots.ToArray();
-        foreach (var slot in slots)
+        var slots = singleSlot ? [triggerSlot] : _session.LoadedSlots.ToArray();
+        BeginBotRandomizerCosmeticLeaseTransition();
+        try
         {
-            if (!_session.ReplaySlots.IsPlaying(slot))
-                continue;
+            foreach (var slot in slots)
+            {
+                if (!_session.ReplaySlots.IsPlaying(slot))
+                    continue;
 
-            BotControllerNative.StopReplay(slot);
-            ReleaseReplaySlot(slot, reason, ReplayReleaseKind.Handoff);
-            stopped++;
-
-            if (!forceAll && !_handoffAllSlots)
-                break;
+                BotControllerNative.StopReplay(slot);
+                ReleaseReplaySlot(slot, reason, ReplayReleaseKind.Handoff);
+                stopped++;
+            }
+        }
+        finally
+        {
+            EndBotRandomizerCosmeticLeaseTransition();
         }
 
         if (stopped > 0)

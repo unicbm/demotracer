@@ -207,6 +207,7 @@ public sealed partial class DemoTracerPlugin
             _loadedRoundSources = new(tRound, ctRound, selectionLabel);
             _loadedArchivePath = resolvedManifestPath;
             _loadedDemoSha256 = NormalizeSha256(manifest.DemoSha256);
+            OnReplayArchiveLoaded(resolvedManifestPath);
             timing.Mark("media_finish");
             return LoadRoundResult.Success(nativeOnly
                 ? $"dtr: {selectionLabel} has no matching tracks on the live sides; retaining identities for native bot play"
@@ -318,7 +319,7 @@ public sealed partial class DemoTracerPlugin
                 retentionRank: assignment.RetentionRank,
                 clan: file.Clan);
             timing.Mark("metadata");
-            if (!BotControllerNative.SetBuySkip(slot))
+            if (_weaponAlignEnabled && !BotControllerNative.SetBuySkip(slot))
             {
                 error = $"{file.Side}:slot{slot}:{file.PlayerName} failed to suppress native buying";
                 return false;
@@ -668,26 +669,18 @@ public sealed partial class DemoTracerPlugin
 
         if (!TryResolveChildPathUnderRoot(manifestDir, avatar.Path, out var avatarPath, out error))
             return false;
-        if (!DtrResources.Exists(avatarPath))
-        {
-            error = $"missing {avatar.Path}";
-            return false;
-        }
-
         try
         {
-            using var stream = DtrResources.OpenRead(avatarPath);
-            if (stream.Length > 16 * 1024)
-            {
-                error = "avatar PNG must be 16 KiB or smaller";
-                return false;
-            }
-            var bytes = new byte[(int)stream.Length];
-            stream.ReadExactly(bytes);
+            var bytes = DtrResources.ReadAllBytes(avatarPath, ReplayAvatarEvidence.MaxPngBytes);
             if (!ReplayAvatarEvidence.Validate(bytes, avatar.Sha256, out error))
                 return false;
             png = bytes;
             return true;
+        }
+        catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            error = $"missing {avatar.Path}";
+            return false;
         }
         catch (Exception ex)
         {

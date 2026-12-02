@@ -11,10 +11,12 @@ namespace DemoTracer;
 
 internal static class ReplayAvatarEvidence
 {
+    internal const int MaxPngBytes = 16 * 1024;
+
     internal static bool Validate(ReadOnlySpan<byte> png, string sha256, out string error)
     {
         ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10];
-        if (png.Length > 16 * 1024 || !png.StartsWith(signature))
+        if (png.Length > MaxPngBytes || !png.StartsWith(signature))
         {
             error = "avatar must be a PNG of at most 16 KiB";
             return false;

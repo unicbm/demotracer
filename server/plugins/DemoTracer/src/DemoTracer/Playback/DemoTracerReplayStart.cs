@@ -597,7 +597,7 @@ public sealed partial class DemoTracerPlugin
             }
 
             if (!LoadedReplayPawnsReadyForFreezePreroll(out var readinessReason) ||
-                !ReassertLoadedReplayBuySkips(out readinessReason))
+                (_weaponAlignEnabled && !ReassertLoadedReplayBuySkips(out readinessReason)))
             {
                 if (attempts == 1 || attempts % 64 == 0)
                 {

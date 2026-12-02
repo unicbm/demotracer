@@ -95,6 +95,7 @@ public sealed partial class DemoTracerPlugin : BasePlugin
         RegisterListener<Listeners.OnClientDisconnect>(OnClientDisconnect);
         RegisterListener<Listeners.OnTick>(OnTick);
         Capabilities.RegisterPluginCapability(ApiCapability, () => (IDemoTracerApi)_apiFacade);
+        OnPlaybackLoaded();
         ConfigureNativeSafetyOffsets();
         StartPresentationLifetime();
         Server.PrintToConsole("dtr: CSS control plugin loaded");
@@ -112,6 +113,7 @@ public sealed partial class DemoTracerPlugin : BasePlugin
 
     public override void Unload(bool hotReload)
     {
+        OnPlaybackUnloading();
         CancelHiderSwitch();
         try
         {

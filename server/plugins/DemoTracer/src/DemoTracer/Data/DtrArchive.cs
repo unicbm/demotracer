@@ -79,12 +79,11 @@ internal sealed class DtrArchive : IDisposable
     public Entry GetEntry(string name) => _entries.TryGetValue(name, out var entry)
         ? entry : throw new FileNotFoundException($"DTR resource missing: {name}");
     public bool Contains(string name) => _entries.ContainsKey(name);
-    public byte[] Read(string name)
+    public byte[] Read(string name, int maxBytes = int.MaxValue)
     {
         var entry = GetEntry(name);
         _stream.Position = (long)entry.Offset;
-        var bytes = new byte[(int)entry.Length];
-        _stream.ReadExactly(bytes);
+        var bytes = DtrResources.ReadPayload(_stream, (long)entry.Length, maxBytes);
         if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(entry.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"DTR resource checksum mismatch: {name}");
         return bytes;
@@ -121,12 +120,24 @@ internal static class DtrResources
         using var archive = new DtrArchive(file);
         return new MemoryStream(archive.Read(entry), writable: false);
     }
-    public static byte[] ReadAllBytes(string path)
+    public static byte[] ReadAllBytes(string path, int maxBytes = int.MaxValue)
     {
         var (file, entry) = Split(path);
-        if (entry == null) return File.ReadAllBytes(file);
+        if (entry == null)
+        {
+            using var stream = File.OpenRead(file);
+            return ReadPayload(stream, stream.Length, maxBytes);
+        }
         using var archive = new DtrArchive(file);
-        return archive.Read(entry);
+        return archive.Read(entry, maxBytes);
+    }
+    internal static byte[] ReadPayload(Stream stream, long length, int maxBytes)
+    {
+        if (length > maxBytes)
+            throw new InvalidDataException($"resource exceeds {maxBytes} bytes");
+        var bytes = new byte[(int)length];
+        stream.ReadExactly(bytes);
+        return bytes;
     }
     public static long Length(string path)
     {

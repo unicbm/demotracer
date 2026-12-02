@@ -76,6 +76,7 @@ public sealed partial class DemoTracerPlugin
     {
         _retainedReplayViewmodelSlots.Remove(slot);
         _session.ReplaySlots.MarkPlaying(slot, loop, roundMedia);
+        OnReplaySlotIdentityAvailable(slot);
         _session.ReplayPerceptionBaselineSerial[slot] =
             BotControllerNative.TryGetNativePerceptionState(slot, out var perception)
                 ? perception.UpdateSerial
@@ -93,6 +94,7 @@ public sealed partial class DemoTracerPlugin
         string? reason,
         ReplayReleaseKind releaseKind = ReplayReleaseKind.Immediate)
     {
+        OnReplaySlotReleased(slot, releaseKind);
         CancelReplaySlotDeferredWork(slot);
         _session.ReplayInventoryBySlot.Remove(slot);
         // Buffer retention is independent of execution ownership. Repeating

@@ -40,10 +40,28 @@ public sealed class DtrArchiveTests : IDisposable
     }
 
     [Fact]
+    public void BoundedReadAcceptsExactLengthForLooseAndArchivedResources()
+    {
+        var payload = "independent replay block"u8.ToArray();
+        var loose = Path.Combine(_root.FullName, "player.dtr");
+        File.WriteAllBytes(loose, payload);
+        File.WriteAllBytes(ArchivePath, Golden());
+        var archived = DtrResources.Address(ArchivePath, "round00/t/1.dtr");
+
+        foreach (var path in new[] { loose, archived })
+        {
+            Assert.Equal(payload, DtrResources.ReadAllBytes(path, payload.Length));
+            Assert.Throws<InvalidDataException>(() => DtrResources.ReadAllBytes(path, payload.Length - 1));
+        }
+    }
+
+    [Fact]
     public void DamageIsDetectedWhenTheAffectedBlockIsRead()
     {
         var bytes = Golden(); bytes[64] ^= 1; File.WriteAllBytes(ArchivePath,bytes);
         using var archive = new DtrArchive(ArchivePath);
+        var oversized = Assert.Throws<InvalidDataException>(() => archive.Read("round00/t/1.dtr", 1));
+        Assert.Contains("exceeds", oversized.Message);
         Assert.Throws<InvalidDataException>(()=>archive.Read("round00/t/1.dtr"));
         Assert.Equal("independent voice block",Encoding.UTF8.GetString(archive.Read("voice/round00.dtv")));
     }

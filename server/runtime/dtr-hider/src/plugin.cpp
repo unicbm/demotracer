@@ -122,6 +122,7 @@ struct ManagedControllerFlagSnapshot
     void *Controller = nullptr;
     uint32_t Handle = 0xFFFFFFFF;
     uint16_t UserId = 0;
+    bool WasFakeClient = false;
     bool Modified = false;
 };
 
@@ -1232,14 +1233,17 @@ namespace cs2bh
         {
             if (!restore)
                 (*saved)[idx] = ManagedControllerFlagSnapshot{};
-            if (!restore && !Manager().IsManaged(idx))
-                continue;
             ManagedControllerFlagSnapshot &snapshot = (*saved)[idx];
             if (restore && !snapshot.Modified)
                 continue;
 
             void *pClient = ResolveClientBySlot(idx);
             if (!pClient)
+                continue;
+            // SourceTV is a fake client too. Exclude it from the engine's
+            // kick candidates only during population maintenance.
+            const bool hltv = !restore && ssc::IsHltv(pClient);
+            if (!restore && !hltv && !Manager().IsManaged(idx))
                 continue;
             int entIdx = *reinterpret_cast<int *>(
                 reinterpret_cast<unsigned char *>(pClient) + ssc::OFFSET_m_nEntityIndex);
@@ -1256,7 +1260,8 @@ namespace cs2bh
                 reinterpret_cast<unsigned char *>(ctrl) + kCtrlOff);
             if (!restore)
             {
-                if ((*p & kBit) == 0) // only flip slots that read as human
+                const bool wasFake = (*p & kBit) != 0;
+                if (wasFake == hltv)
                 {
                     snapshot.Client = pClient;
                     snapshot.Controller = ctrl;
@@ -1264,7 +1269,8 @@ namespace cs2bh
                     snapshot.UserId = *reinterpret_cast<uint16_t *>(
                         reinterpret_cast<unsigned char *>(pClient) + ssc::OFFSET_m_UserID);
                     snapshot.Modified = true;
-                    *p |= kBit;
+                    snapshot.WasFakeClient = wasFake;
+                    *p ^= kBit;
                     ++touched;
                 }
             }
@@ -1278,7 +1284,7 @@ namespace cs2bh
                     snapshot = ManagedControllerFlagSnapshot{};
                     continue;
                 }
-                *p &= ~kBit;
+                *p = (*p & ~kBit) | (snapshot.WasFakeClient ? kBit : 0);
                 snapshot = ManagedControllerFlagSnapshot{};
                 ++touched;
             }

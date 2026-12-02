@@ -182,6 +182,7 @@ public sealed partial class DemoTracerPlugin
     {
         _loadedRoundSources = null;
         _loadedArchivePath = null;
+        OnReplaySessionCleared();
         _loadedDemoSha256 = string.Empty;
         _session.ClearLoaded();
         ClearAllPendingWeaponSlotReplacements("replay_execution_stopped");

@@ -70,6 +70,7 @@ public sealed partial class DemoTracerPlugin
         InvalidateInitialSpawnAssignment();
         InvalidateReplayIdentityGeneration(slot);
         InvalidateReplayWriteEpoch(slot);
+        OnReplayMetadataForgotten(slot);
         _session.LoadedReplays.Remove(slot);
         _session.ClearSlotExecution(slot);
         _session.InvalidateEquipment(slot);
@@ -144,6 +145,7 @@ public sealed partial class DemoTracerPlugin
             NormalizeReplayClan(clan));
         ClearPendingWeaponSlotReplacementsForSlot(slot);
         _ = BeginReplayIdentityGeneration(slot);
+        OnReplaySlotIdentityAvailable(slot);
         _session.ClearSlotExecution(slot);
         _session.InvalidateEquipment(slot);
         InvalidateLoadedReplayCosmeticAlignmentForSlot(slot);

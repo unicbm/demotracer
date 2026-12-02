@@ -13,7 +13,7 @@ public sealed partial class DemoTracerPlugin
 {
     private readonly ReplaySessionState _session = new();
 
-    private sealed class ReplaySessionState
+    private sealed partial class ReplaySessionState
     {
         public ReplaySlotRegistry ReplaySlots { get; } = new();
         public IReadOnlyList<int> LoadedSlots => ReplaySlots.LoadedSlots;

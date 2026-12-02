@@ -34,6 +34,7 @@ public sealed partial class DemoTracerPlugin
         // round_start. BotRandomizer must therefore receive the complete replay
         // plan here so its GiveNamedItem hook can build the correct item views.
         BeginReplayRoundWorkEpoch();
+        OnReplayRoundStarting();
         _session.RoundSpawnsPending = true;
         BeginBotHiderPresentationTransition();
         BeginBotRandomizerCosmeticLeaseTransition();
@@ -199,6 +200,7 @@ public sealed partial class DemoTracerPlugin
         if (@event.Userid is { IsValid: true } player)
         {
             var spawnedSlot = player.Slot;
+            OnReplayPlayerSpawned(player);
             InvalidateReplayPawnViewState(spawnedSlot);
             if (_session.LoadedReplays.TryGetValue(spawnedSlot, out var spawnedReplay) &&
                 !ReplayTeamAssignmentPolicy.LiveTeamMatches(

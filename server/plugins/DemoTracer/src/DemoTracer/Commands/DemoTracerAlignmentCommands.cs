@@ -174,6 +174,19 @@ public sealed partial class DemoTracerPlugin
 
     private void SetWeaponAlignEnabled(bool enabled)
     {
+        if (_weaponAlignEnabled != enabled)
+        {
+            foreach (var slot in _session.LoadedSlots)
+            {
+                if (!CanWriteReplaySlot(slot))
+                    continue;
+                var updated = enabled
+                    ? BotControllerNative.SetBuySkip(slot)
+                    : BotControllerNative.ClearBuyPlan(slot);
+                if (!updated)
+                    Server.PrintToConsole($"[DTR WARN] Could not update native buying for slot={slot} weapons={FormatOnOff(enabled)}");
+            }
+        }
         _weaponAlignEnabled = enabled;
         if (_weaponAlignEnabled)
         {
