@@ -124,7 +124,10 @@ On main, require the GitHub Actions validate check against the latest base.
 After successful PR CI, the merge workflow checks the signed Dependabot commit,
 its exact SHA and changed files. Only routine web, Rust and NuGet patch/minor
 groups qualify for automatic squash merge. Review major versions, Actions,
-Tauri and parser changes manually. Coordinate updater pins with the playback
+Tauri and parser changes manually. Update Tauri core, tauri-build and the
+process plugin alongside their JS clients in one PR. CI checks that each
+Rust/JS pair shares a major and minor version. Verify the Windows NSIS build
+before merging. Coordinate updater pins with the playback
 contract, Tauri CLI with the NSIS template, Node types with the CI runtime,
 and TypeScript majors with the UI checks. Merging a dependency PR never
 publishes a release.

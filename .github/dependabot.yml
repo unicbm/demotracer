@@ -20,6 +20,11 @@ updates:
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 3
     ignore:
+      # Coordinate version bumps with Cargo. Keep security updates eligible.
+      - dependency-name: '@tauri-apps/api'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: '@tauri-apps/plugin-process'
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
       # Update both updater clients together with the playback contract.
       - dependency-name: '@tauri-apps/plugin-updater'
       # The installer template embeds the reviewed CLI version.
@@ -45,6 +50,13 @@ updates:
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 4
     ignore:
+      # Update the build crate and paired runtime packages with their JS clients.
+      - dependency-name: tauri
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: tauri-build
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: tauri-plugin-process
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
       - dependency-name: tauri-plugin-updater
       # These pins must follow the parser fork and both Cargo lockfiles.
       - dependency-name: bitter

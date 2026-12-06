@@ -78,7 +78,16 @@ if (@($tauriCapability.permissions) -notcontains "updater:default") {
 $updaterVersion = Read-RegexValue "desktop\gui\src-tauri\Cargo.toml" '^tauri-plugin-updater\s*=\s*"=(\d+\.\d+\.\d+)"' "pinned Tauri updater version"
 Assert-Equal "desktop updater dependency" ([string]((Read-Text "desktop\gui\package.json") | ConvertFrom-Json).dependencies.'@tauri-apps/plugin-updater') $updaterVersion
 Assert-Equal "Tauri updater lock version" (Read-CargoPackageVersion "desktop\gui\src-tauri\Cargo.lock" "tauri-plugin-updater") $updaterVersion
-Assert-TextPresent "desktop\gui\package.json" '"@tauri-apps/plugin-process"\s*:' "desktop process dependency"
+# The Tauri CLI rejects different major/minor versions before building NSIS.
+$tauriPairs = @{
+    "tauri" = "@tauri-apps/api"
+    "tauri-plugin-process" = "@tauri-apps/plugin-process"
+}
+foreach ($pair in $tauriPairs.GetEnumerator()) {
+    $rust = [version](Read-CargoPackageVersion "desktop\gui\src-tauri\Cargo.lock" $pair.Key)
+    $js = [version]$desktopPackage.dependencies.($pair.Value)
+    Assert-Equal "$($pair.Value) and $($pair.Key) major/minor" $js.ToString(2) $rust.ToString(2)
+}
 Assert-TextPresent "desktop\gui\src-tauri\Cargo.toml" '^minisign-verify\s*=\s*"=\d+\.\d+\.\d+"' "pinned playback signature verifier"
 Assert-TextPresent "desktop\gui\src-tauri\tauri.conf.json" 'https://releases\.detr\.site/channels/stable/latest\.json' "stable updater endpoint"
 Assert-Equal "updater install mode" ([string]$tauriConfig.plugins.updater.windows.installMode) "passive"
