@@ -11,6 +11,6 @@
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
   },
   "devDependencies": {
-    "wrangler": "4.156.1"
+    "wrangler": "4.169.1"
   }
 }
