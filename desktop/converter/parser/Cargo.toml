@@ -14,7 +14,7 @@ default = []
 external-demo-tests = []
 
 [dependencies]
-bitter = "0.7.0"
+bitter = "0.9.1"
 prost = "0.13.3"
 snap = "1.1.0"
 ahash = { version = "0.8.3", default-features = false, features = ["std", "no-rng"] }
