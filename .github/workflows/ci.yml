@@ -286,6 +286,7 @@ jobs:
         run: tooling\scripts\test-css.ps1 -SkipRandomizer
 
       - name: Test local playback integration
+        if: hashFiles('private/match-strength/MatchEvidenceTests.cs') != ''
         run: dotnet test server/plugins/DemoTracer/tests/DemoTracer.Tests/DemoTracer.Tests.csproj -c Release --artifacts-path tmp/local-playback-tests -p:DtrLocalMatchStrength=true --filter FullyQualifiedName~MatchEvidenceTests
 
       - name: Stage tested managed binaries

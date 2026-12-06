@@ -7,8 +7,79 @@ updates:
       day: monday
       time: '10:40'
       timezone: Asia/Shanghai
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 2
     groups:
       github-actions:
         patterns: ['*']
         update-types: [minor, patch]
+  - package-ecosystem: npm
+    directories:
+      - /desktop/gui
+      - /cloudflare/telemetry
+    schedule: { interval: weekly, day: monday, time: '10:40', timezone: Asia/Shanghai }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    ignore:
+      # Update both updater clients together with the playback contract.
+      - dependency-name: '@tauri-apps/plugin-updater'
+      # The installer template embeds the reviewed CLI version.
+      - dependency-name: '@tauri-apps/cli'
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+    groups:
+      review-tauri-web:
+        patterns: ['@tauri-apps/*']
+      routine-web:
+        patterns: ['*']
+        update-types: [minor, patch]
+      review-web-majors:
+        patterns: ['*']
+        update-types: [major]
+  - package-ecosystem: cargo
+    directories:
+      - /desktop/converter
+      - /desktop/gui/src-tauri
+    schedule: { interval: weekly, day: monday, time: '10:40', timezone: Asia/Shanghai }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 4
+    ignore:
+      - dependency-name: tauri-plugin-updater
+      # These pins must follow the parser fork and both Cargo lockfiles.
+      - dependency-name: bitter
+      - dependency-name: phf
+      - dependency-name: phf_macros
+      - dependency-name: prost
+      - dependency-name: derive_more
+        update-types: ['version-update:semver-major']
+      # New zip majors change the file-name API used by import and playback.
+      - dependency-name: zip
+        update-types: ['version-update:semver-major']
+    groups:
+      review-tauri-rust:
+        patterns: ['tauri', 'tauri-*']
+      review-parser:
+        patterns: [snap, ahash, regex, memmap2, serde, serde_json, rayon, derive_more,
+                   itertools, lazy_static, bit_reverse, libc, mimalloc, proc-macro2, bytes, zstd, brotli]
+      routine-rust:
+        patterns: ['*']
+        update-types: [minor, patch]
+      review-rust-majors:
+        patterns: ['*']
+        update-types: [major]
+  - package-ecosystem: nuget
+    directory: /server
+    schedule: { interval: weekly, day: monday, time: '10:40', timezone: Asia/Shanghai }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: CounterStrikeSharp.API
+      - dependency-name: ZstdSharp.Port
+    groups:
+      routine-nuget:
+        patterns: ['*']
+        update-types: [minor, patch]
+      review-nuget-majors:
+        patterns: ['*']
+        update-types: [major]
