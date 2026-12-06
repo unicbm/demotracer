@@ -111,9 +111,10 @@ Use Release builds for performance measurements. Enable diagnostics only when ne
 
 ## Automated updates
 
-`Update dependencies` runs Renovate on Mondays at 10:23 Asia/Shanghai for npm/pnpm,
-Cargo, NuGet and the parser pin. Dependabot checks GitHub Actions on Mondays at
-10:40. Bots open PRs only; the user reviews and merges them. Automatic merge and
+Dependabot checks GitHub Actions, the GUI and telemetry pnpm packages, Cargo
+and NuGet on Mondays at 10:40 Asia/Shanghai. Renovate handles only the parser
+pin and cs2-lib catalog at 10:23 because they require regenerating lockfiles
+or data alongside the update. Bots open PRs for maintainer review. Automatic merge and
 release publication are disabled. Manual Renovate runs default to inspection;
 set `dry_run=false` to create PRs. Its `GITHUB_TOKEN` PRs require workflow approval
 before CI runs. Native SDK/KHook pins, engine profiles, CounterStrikeSharp, the

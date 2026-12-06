@@ -12,3 +12,37 @@ updates:
       github-actions:
         patterns: ['*']
         update-types: [minor, patch]
+  - package-ecosystem: npm
+    directories:
+      - /desktop/gui
+      - /cloudflare/telemetry
+    schedule: { interval: weekly, day: monday, time: '10:40', timezone: Asia/Shanghai }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      web-dependencies:
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: cargo
+    directories:
+      - /desktop/converter
+      - /desktop/gui/src-tauri
+    schedule: { interval: weekly, day: monday, time: '10:40', timezone: Asia/Shanghai }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      desktop-rust:
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: nuget
+    directory: /server
+    schedule: { interval: weekly, day: monday, time: '10:40', timezone: Asia/Shanghai }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 2
+    ignore:
+      - dependency-name: CounterStrikeSharp.API
+      - dependency-name: ZstdSharp.Port
+    groups:
+      server-dependencies:
+        patterns: ['*']
+        update-types: [minor, patch]

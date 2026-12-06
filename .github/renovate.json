@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "enabledManagers": ["npm", "cargo", "nuget", "git-submodules"],
+  "enabledManagers": ["npm", "git-submodules"],
   "branchPrefix": "codex/deps/",
   "automerge": false,
   "dependencyDashboard": false,
@@ -9,7 +9,7 @@
   "minimumReleaseAge": "7 days",
   "rangeStrategy": "bump",
   "ignorePaths": ["third_party/**"],
-  "ignoreDeps": ["CounterStrikeSharp.API", "ZstdSharp.Port"],
+  "includePaths": [".gitmodules", "server/runtime/common/tools/cs2-lib-data/package.json"],
   "cloneSubmodules": true,
   "git-submodules": { "enabled": true },
   "logLevelRemap": [
@@ -21,39 +21,6 @@
       "matchManagers": ["npm"],
       "matchDepTypes": ["engines"],
       "enabled": false
-    },
-    {
-      "matchManagers": ["npm"],
-      "matchFileNames": ["desktop/gui/**"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "GUI frontend dependencies"
-    },
-    {
-      "matchManagers": ["cargo"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "desktop Rust dependencies"
-    },
-    {
-      "matchPackageNames": ["/^(@tauri-apps\\/|tauri($|-))/"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "Tauri dependencies"
-    },
-    {
-      "matchManagers": ["nuget"],
-      "matchFileNames": ["server/plugins/DemoTracer/**"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "playback test dependencies"
-    },
-    {
-      "matchManagers": ["nuget"],
-      "matchFileNames": ["server/runtime/dtr-hider/**"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "hider dependencies"
-    },
-    {
-      "matchFileNames": ["cloudflare/telemetry/**"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "telemetry dependencies"
     },
     {
       "matchPackageNames": ["@ianlucas/cs2-lib"],
