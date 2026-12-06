@@ -32,7 +32,7 @@ semver = "=1.0.28"
 url = "=2.5.9"
 uuid = { version = "=1.29.3", features = ["v4"] }
 zip = { version = "=6.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-tauri-plugin-log = "=2.9.2"
+tauri-plugin-log = "=2.10.2"
 notify = "=9.0.0"
 log = "=0.4.35"
 chrono = "=0.4.45"
