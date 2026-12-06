@@ -113,32 +113,42 @@ public sealed partial class DemoTracerPlugin
     private static bool IsFreshBulletHandoffEvent(float eventTime)
         => Server.CurrentTime - eventTime <= BulletHandoffMatchSeconds;
 
-    private bool ReplayBotHasContact(int slot, out string contactReason)
+    private bool ReplayBotHasContact(int slot, float now, out string contactReason)
     {
         contactReason = string.Empty;
-        // Only native vision captured after replay ownership can trigger contact.
-        // Missing or invalid perception must never become a distance-only handoff.
-        if (!_session.ReplayPerceptionBaselineSerial.TryGetValue(slot, out var baselineSerial) ||
+        if (!_session.TryGetLiveSightBaseline(slot, out var baseline) ||
             !BotControllerNative.TryGetNativePerceptionState(slot, out var state) ||
-            !IsFreshNativeVisibleEnemy(state, baselineSerial))
+            !baseline.HasFreshSighting(state, now))
             return false;
 
         contactReason = $"native_visible_parts{state.VisibleEnemyParts}";
         return true;
     }
 
-    internal static bool IsFreshNativeVisibleEnemy(
-        NativePerceptionState state,
-        uint baselineSerial)
+    private void CaptureLiveSightBaseline(int slot)
     {
-        var serialDelta = unchecked(state.UpdateSerial - baselineSerial);
-        var hasFreshUpdate = serialDelta != 0 && serialDelta < 0x80000000u;
-        return state.Valid != 0 &&
-               hasFreshUpdate &&
-               state.HasEnemy != 0 &&
-               state.EnemyVisible != 0 &&
-               state.VisibleEnemyParts != 0 &&
-               state.LastEnemyDead == 0;
+        NativePerceptionState? prior = BotControllerNative.TryGetNativePerceptionState(slot, out var state)
+            ? state : null;
+        _session.LiveSightBaselines[slot] = new(Server.CurrentTime, prior?.UpdateSerial, prior?.LastSawEnemyTimestamp);
+    }
+
+    internal readonly record struct ReplaySightBaseline(float StartTime, uint? Serial, float? LastSeenAtStart)
+    {
+        public bool HasFreshSighting(NativePerceptionState state, float now)
+        {
+            if (Serial is uint serial)
+            {
+                var delta = unchecked(state.UpdateSerial - serial);
+                if (delta == 0 || delta >= 0x80000000u)
+                    return false;
+            }
+
+            // UpdateSerial also advances when the bot simply retains its previous enemy.
+            var seen = state.LastSawEnemyTimestamp;
+            return state.Valid != 0 && state.HasEnemy != 0 && state.EnemyVisible != 0 &&
+                   state.VisibleEnemyParts != 0 && state.LastEnemyDead == 0 &&
+                   seen > 0 && seen >= StartTime && seen <= now && seen != LastSeenAtStart;
+        }
     }
 
     private static bool HasLivePawn(CCSPlayerController? player)

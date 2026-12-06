@@ -1,0 +1,614 @@
+diff --git a/parse_demo.rs b/parse_demo.rs
+--- a/parse_demo.rs
++++ b/parse_demo.rs
+@@ -20,6 +20,84 @@
+
+ pub const HEADER_ENDS_AT_BYTE: usize = 16;
+
++// Full packets reconstruct network entities, but do not seed every property
++// synthesized from player commands and events. Match the serial as well as
++// the index before carrying those properties into the next segment.
++pub(crate) type PlayerCarry = AHashMap<(i32, u32, u32), AHashMap<u32, Variant>>;
++
++fn segment_player_carries(
++    bytes: &[u8],
++    input: &FirstPassOutput,
++) -> Result<AHashMap<usize, PlayerCarry>, DemoParserError> {
++    let offsets = &input.fullpacket_offsets;
++    if offsets.len() < 2 {
++        return Ok(AHashMap::default());
++    }
++    let mut controller = input.prop_controller.clone();
++    controller.prop_infos.retain(|p| {
++        p.prop_friendly_name == "damage_total" || p.prop_friendly_name.starts_with("usercmd_")
++    });
++    let ids: Vec<_> = controller.prop_infos.iter().map(|p| p.id).collect();
++    if ids.is_empty() {
++        return Ok(AHashMap::default());
++    }
++    let mut settings = input.settings.clone();
++    settings.parse_projectiles = false;
++    settings.collect_projectile_records = false;
++    settings.parse_grenades = false;
++    settings.wanted_events.clear();
++    let mut summary = input.clone();
++    summary.settings = &settings;
++    summary.prop_controller = &controller;
++    let plan = DecodePlan {
++        project_entity_state: true,
++        ..DecodePlan::PLAYER_ROWS_ONLY
++    };
++    // Controller metadata also resolves a usercmd with no explicit pawn handle.
++    let special = &controller.special_ids;
++    let mut needed = ids.clone();
++    needed.extend([special.player_name, special.teamnum, special.steamid, special.player_pawn, special.team_team_num].into_iter().flatten());
++    let bounds: Vec<_> = input.cls_by_id.iter()
++        .map(|class| crate::second_pass::entities::compute_bound(&class.serializer, &needed))
++        .collect();
++    let ends: Vec<_> = offsets[..offsets.len() - 1]
++        .par_iter()
++        .map(|offset| {
++            let mut worker = SecondPassParser::new(summary.clone(), *offset, false, None, plan)?;
++            worker.carry_bounds = Some(&bounds);
++            worker.collect_segment_end_only = true;
++            worker.sparse_scalar_columns = None;
++            worker.start(bytes)?;
++            let mut end = PlayerCarry::default();
++            for entity in worker.entities.iter().flatten() {
++                let class = &worker.cls_by_id[entity.cls_id as usize];
++                if matches!(class.name.as_str(), "CCSPlayerPawn" | "CCSPlayerController") {
++                    let props = ids
++                        .iter()
++                        .filter_map(|id| Some((*id, entity.props.get(id)?.clone())))
++                        .collect();
++                    end.insert((entity.entity_id, entity.serial, entity.cls_id), props);
++                }
++            }
++            Ok(end)
++        })
++        .collect::<Result<_, DemoParserError>>()?;
++    let mut carries: AHashMap<usize, PlayerCarry> = AHashMap::default();
++    for (index, mut end) in ends.into_iter().enumerate() {
++        if let Some(previous) = carries.get(&offsets[index]) {
++            for (identity, props) in &mut end {
++                if let Some(old) = previous.get(identity) {
++                    for (id, value) in old {
++                        props.entry(*id).or_insert_with(|| value.clone());
++                    }
++                }
++            }
++        }
++        carries.insert(offsets[index + 1], end);
++    }
++    Ok(carries)
++}
++
+ /// Opt-in coarse wall-clock timing shared with converter stages.
+ pub struct ProfileTimer {
+     label: &'static str,
+@@ -47,6 +125,7 @@
+ pub struct DecodePlan {
+     /// Opt-in: retain requested properties plus every parser dependency.
+     pub project_entity_state: bool,
++    pub experimental_player_columns: bool,
+     pub game_events: bool,
+     pub voice_data: bool,
+     pub item_drops: bool,
+@@ -57,6 +136,7 @@
+ impl DecodePlan {
+     pub const FULL: Self = Self {
+         project_entity_state: false,
++        experimental_player_columns: false,
+         game_events: true,
+         voice_data: true,
+         item_drops: true,
+@@ -70,6 +150,7 @@
+     /// unless synthetic velocity happens to be requested.
+     pub const FULL_PLAYER_ROWS: Self = Self {
+         project_entity_state: false,
++        experimental_player_columns: false,
+         game_events: true,
+         voice_data: true,
+         item_drops: true,
+@@ -82,6 +163,7 @@
+     /// strict player-row overlay are skipped.
+     pub const PLAYER_ROWS_ONLY: Self = Self {
+         project_entity_state: false,
++        experimental_player_columns: false,
+         game_events: false,
+         voice_data: false,
+         item_drops: false,
+@@ -93,6 +175,8 @@
+ #[derive(Debug)]
+ pub struct DemoOutput {
+     pub df: AHashMap<u32, PropColumn>,
++    /// Ordered column batches for ParallelPlayerColumns. Other modes return a single df.
++    pub player_column_batches: Vec<AHashMap<u32, PropColumn>>,
+     pub game_events: Vec<GameEvent>,
+     pub skins: Vec<EconItem>,
+     pub item_drops: Vec<EconItem>,
+@@ -122,6 +206,7 @@
+ pub enum ParsingMode {
+     ForceSingleThreaded,
+     ForceMultiThreaded,
++    ParallelPlayerColumns,
+     Normal,
+ }
+
+@@ -158,7 +243,7 @@
+         if self.parsing_mode == ParsingMode::Normal
+             && check_multithreadability(&self.input.wanted_player_props)
+             && !(self.parsing_mode == ParsingMode::ForceSingleThreaded)
+-            || self.parsing_mode == ParsingMode::ForceMultiThreaded
++            || matches!(self.parsing_mode, ParsingMode::ForceMultiThreaded | ParsingMode::ParallelPlayerColumns)
+         {
+             return self.second_pass_multi_threaded(demo_bytes, first_pass_output, profile);
+         } else {
+@@ -166,12 +251,18 @@
+         }
+     }
+
+-    fn second_pass_multi_threaded(&self, outer_bytes: &[u8], first_pass_output: FirstPassOutput, profile: bool) -> Result<DemoOutput, DemoParserError> {
++    fn second_pass_multi_threaded(&self, outer_bytes: &[u8], mut first_pass_output: FirstPassOutput, profile: bool) -> Result<DemoOutput, DemoParserError> {
+         let started = profile.then(Instant::now);
+         if profile {
+             eprintln!("[demotracer-profile] second_pass_mode=multi segments={} threads={}", first_pass_output.fullpacket_offsets.len(), rayon::current_num_threads());
+         }
+         let decode_plan = self.decode_plan;
++        let carries = if self.parsing_mode == ParsingMode::ParallelPlayerColumns {
++            first_pass_output.fullpacket_offsets.sort_unstable();
++            segment_player_carries(outer_bytes, &first_pass_output)?
++        } else {
++            AHashMap::default()
++        };
+         let second_pass_outputs: Vec<Result<SecondPassOutput, DemoParserError>> = first_pass_output
+             .fullpacket_offsets
+             .par_iter()
+@@ -183,6 +274,9 @@
+                     None,
+                     decode_plan,
+                 )?;
++                if let Some(carry) = carries.get(offset) {
++                    parser.segment_carry = Some(carry);
++                }
+                 parser.start(outer_bytes)?;
+                 Ok(parser.create_output())
+             })
+@@ -377,6 +471,7 @@
+                 skins: output.skins,
+                 convars: output.convars,
+                 df: output.df,
++                player_column_batches: Vec::new(),
+                 header: Some(first_pass_output.header),
+                 game_events_counter: output.game_events_counter,
+                 projectiles: output.projectiles,
+@@ -428,7 +523,12 @@
+             voice_data.extend(output.voice_data);
+         }
+
+-        let all_dfs_combined = self.combine_dfs(dfs, false);
++        let (all_dfs_combined, player_column_batches) =
++            if self.parsing_mode == ParsingMode::ParallelPlayerColumns && self.input.wanted_ticks.is_empty() {
++                (AHashMap::default(), dfs)
++            } else {
++                (self.combine_dfs(dfs, false), Vec::new())
++            };
+         all_prop_names.sort();
+         all_prop_names.dedup();
+         // Remove temp props
+@@ -455,6 +555,7 @@
+             skins,
+             convars,
+             df: all_dfs_combined,
++            player_column_batches,
+             header: Some(first_pass_output.header),
+             game_events_counter: all_game_events,
+             projectiles,
+diff --git a/second_pass/collect_data.rs b/second_pass/collect_data.rs
+--- a/second_pass/collect_data.rs
++++ b/second_pass/collect_data.rs
+@@ -40,11 +40,12 @@
+     Name, Controller, Team, Weapon, Agent, Color, WeaponName, SkinName, OriginalOwner,
+ }
+
+-pub(crate) fn make_shared_string_sources(props: &PropController) -> Vec<Option<SharedStringSource>> {
++pub(crate) fn make_shared_string_sources(props: &PropController, experimental: bool) -> Vec<Option<SharedStringSource>> {
+     props.prop_infos.iter().map(|prop| {
+         use SharedStringSource::*;
+         match (prop.prop_type, prop.prop_name.as_str(), prop.id) {
+             (PropType::Name, _, _) => Some(Name),
++            (PropType::Controller, "CCSPlayerController.m_szClan", _) if experimental => Some(Controller),
+             (PropType::Controller, "CCSPlayerController.m_szCrosshairCodes", _) => Some(Controller),
+             (PropType::Team, "CCSTeam.m_szTeamname" | "CCSTeam.m_szClanTeamname", _) => Some(Team),
+             (PropType::Weapon, "m_szCustomName", _) => Some(Weapon),
+@@ -794,6 +795,15 @@
+     }
+
+     pub fn collect_projectiles(&mut self, write_output: bool) {
++        if self.decode_plan.experimental_player_columns && !write_output {
++            // Collecting records mutates the records and their index, never the tracked IDs.
++            let tracked = std::mem::take(&mut self.projectiles);
++            for &id in &tracked {
++                self.collect_projectile_record_once(id);
++            }
++            self.projectiles = tracked;
++            return;
++        }
+         let projectile_ids = self.projectiles.iter().copied().collect::<Vec<_>>();
+         for projectile_entid in projectile_ids {
+             if !write_output {
+@@ -2831,7 +2841,7 @@
+                 vec![], vec![], AHashMap::default(), AHashMap::default(), false, &[], false,
+             );
+             source_props.prop_infos = props.clone();
+-            let sources = super::make_shared_string_sources(&source_props);
++            let sources = super::make_shared_string_sources(&source_props, false);
+             for (prop, source) in props.into_iter().zip(sources) {
+                 let expected = parser.find_prop(&prop, &7, &player).ok();
+                 assert_eq!(
+diff --git a/second_pass/entities.rs b/second_pass/entities.rs
+--- a/second_pass/entities.rs
++++ b/second_pass/entities.rs
+@@ -10,7 +10,7 @@
+ use crate::first_pass::sendtables::get_decoder_from_field;
+ use crate::first_pass::sendtables::get_propinfo;
+ use crate::first_pass::sendtables::Field;
+-use crate::first_pass::sendtables::FieldInfo;
++use crate::first_pass::sendtables::{FieldInfo, Serializer};
+ use crate::second_pass::game_events::GameEventInfo;
+ use crate::second_pass::other_netmessages::Class;
+ use crate::second_pass::parser_settings::SecondPassParser;
+@@ -20,6 +20,83 @@
+ use ahash::AHashMap;
+ use csgoproto::CsvcMsgPacketEntities;
+ use prost::Message;
++
++/// Lexicographically last path at which a needed field of a class can appear. Array/vector
++/// element indices are i32::MAX ("any element").
++#[derive(Debug, Clone, Copy)]
++pub(crate) struct PathBound {
++    path: [i32; 7],
++    len: usize,
++}
++
++impl PathBound {
++    /// Path sorts after the bound (paths within an update are ascending).
++    #[inline(always)]
++    fn is_past(&self, p: &FieldPath) -> bool {
++        let n = p.last as usize + 1;
++        for k in 0..n.min(self.len) {
++            let a = p.path[k];
++            let b = self.path[k];
++            if a != b {
++                return a > b;
++            }
++        }
++        n > self.len
++    }
++}
++
++pub(crate) fn compute_bound(ser: &Serializer, needed: &[u32]) -> Option<PathBound> {
++    fn walk(f: &Field, path: &mut Vec<i32>, needed: &[u32], best: &mut Option<Vec<i32>>) {
++        match f {
++            Field::Value(v) => {
++                if needed.contains(&v.prop_id) && best.as_ref().map_or(true, |b| *path > *b) {
++                    *best = Some(path.clone());
++                }
++            }
++            Field::Array(a) => {
++                path.push(i32::MAX);
++                walk(&a.field_enum, path, needed, best);
++                path.pop();
++            }
++            Field::Vector(v) => {
++                path.push(i32::MAX);
++                walk(&v.field_enum, path, needed, best);
++                path.pop();
++            }
++            Field::Serializer(sf) => walk_ser(&sf.serializer, path, needed, best),
++            Field::Pointer(pf) => walk_ser(&pf.serializer, path, needed, best),
++            Field::None => {}
++        }
++    }
++    fn walk_ser(
++        ser: &Serializer,
++        path: &mut Vec<i32>,
++        needed: &[u32],
++        best: &mut Option<Vec<i32>>,
++    ) {
++        for (i, f) in ser.fields.iter().enumerate() {
++            path.push(i as i32);
++            walk(f, path, needed, best);
++            path.pop();
++        }
++    }
++    let mut best = None;
++    walk_ser(ser, &mut vec![], needed, &mut best);
++    let best = best?;
++    if best.len() > 7 {
++        // Deeper than a field path can be: no bound, decode everything.
++        return Some(PathBound {
++            path: [i32::MAX; 7],
++            len: 7,
++        });
++    }
++    let mut path = [0i32; 7];
++    path[..best.len()].copy_from_slice(&best);
++    Some(PathBound {
++        path,
++        len: best.len(),
++    })
++}
+
+ const NSERIALBITS: u32 = 17;
+ const STOP_READING_SYMBOL: u8 = 39;
+@@ -208,6 +285,9 @@
+         };
+
+         let mut bitreader = Bitreader::new(msg.entity_data());
++        // Older packets may omit the length table. Decode those with the ordinary reader.
++        let mut offsets = self.carry_bounds.filter(|_| !msg.serialized_entities().is_empty())
++            .map(|_| (msg.serialized_entities(), 0usize));
+         let mut entity_id: i32 = -1;
+         let mut events_to_emit = vec![];
+         for _ in 0..msg.updated_entries() {
+@@ -235,10 +315,10 @@
+                     if let Some(entry) = self.entities.get_mut(entity_id as usize) {
+                         *entry = None;
+                     }
++                    continue;
+                 }
+                 EntityCmd::CreateAndUpdate => {
+-                    self.create_new_entity(&mut bitreader, &entity_id, &mut events_to_emit)?;
+-                    self.update_entity(&mut bitreader, entity_id, false, &mut events_to_emit, is_fullpacket)?;
++                    self.create_new_entity(&mut bitreader, &entity_id, &mut events_to_emit, offsets.is_some())?;
+                 }
+                 EntityCmd::Update => {
+                     if msg.has_pvs_vis_bits_deprecated() != 0 {
+@@ -247,14 +327,107 @@
+                             continue;
+                         }
+                     }
+-                    self.update_entity(&mut bitreader, entity_id, false, &mut events_to_emit, is_fullpacket)?;
+-                }
++                }
++            }
++
++            if let Some((lengths, pos)) = &mut offsets {
++                let len = crate::first_pass::read_bits::read_varint(lengths, pos)? as usize;
++                let remaining = bitreader.bits_remaining().ok_or(DemoParserError::MalformedMessage)?;
++                let end = remaining.checked_sub(len).ok_or(DemoParserError::MalformedMessage)?;
++                self.update_carry(&mut bitreader, entity_id, Some(end), &mut events_to_emit, is_fullpacket)?;
++            } else {
++                self.update_entity(&mut bitreader, entity_id, false, &mut events_to_emit, is_fullpacket)?;
+             }
+         }
+         if !events_to_emit.is_empty() {
+             self.emit_events(events_to_emit)?;
+         }
+         Ok(())
++    }
++
++    // end is the number of bits remaining after this update. Baselines have their own
++    // buffer, so they can stop without repositioning the enclosing packet reader.
++    fn update_carry(
++        &mut self,
++        br: &mut Bitreader,
++        id: i32,
++        end: Option<usize>,
++        events: &mut Vec<GameEventInfo>,
++        full: bool,
++    ) -> Result<(), DemoParserError> {
++        let entity = self
++            .entities
++            .get(id as usize)
++            .and_then(Option::as_ref)
++            .ok_or(DemoParserError::EntityNotFound)?;
++        let bound = self.carry_bounds.expect("bounded carry reader")[entity.cls_id as usize];
++        if let Some(bound) = bound {
++            let (last, any) = self.parse_paths_bounded(br, &bound)?;
++            if let Some(n) = last {
++                self.decode_entity_update(br, id, n + 1, full, end.is_none(), events)?;
++            }
++            if any {
++                self.gather_extra_info(&id, end.is_none())?;
++            }
++        }
++        if let Some(end) = end {
++            let skip = br
++                .bits_remaining()
++                .and_then(|v| v.checked_sub(end))
++                .ok_or(DemoParserError::MalformedMessage)?;
++            if skip > 0 {
++                if skip <= br.bits_left as usize && skip < 64 {
++                    br.consume(skip as u32);
++                } else {
++                    br.skip_n_bytes(skip / 8)?;
++                    br.read_nbits((skip % 8) as u32)?;
++                }
++            }
++        }
++        Ok(())
++    }
++    fn parse_paths_bounded(
++        &mut self,
++        bitreader: &mut Bitreader,
++        bound: &PathBound,
++    ) -> Result<(Option<usize>, bool), DemoParserError> {
++        let mut fp = generate_fp();
++        let mut idx = 0;
++        let mut last_relevant: Option<usize> = None;
++        let mut past = false;
++        if self.huffman_lookup_table.len() < (1usize << HUFFMAN_CODE_MAXLEN) {
++            return Err(DemoParserError::MalformedMessage);
++        }
++        loop {
++            if bitreader.bits_left < HUFFMAN_CODE_MAXLEN {
++                bitreader.refill();
++            }
++            let peeked_bits = bitreader.peek(HUFFMAN_CODE_MAXLEN);
++            // SAFETY: see parse_paths.
++            let (symbol, code_len) = unsafe {
++                *self
++                    .huffman_lookup_table
++                    .get_unchecked(peeked_bits as usize)
++            };
++            bitreader.consume(code_len as u32);
++            if symbol == STOP_READING_SYMBOL {
++                break;
++            }
++            do_op(symbol, bitreader, &mut fp)?;
++            if !past {
++                if bound.is_past(&fp) {
++                    if last_relevant.is_none() {
++                        return Ok((None, true));
++                    }
++                    past = true;
++                } else {
++                    last_relevant = Some(idx);
++                }
++            }
++            self.write_fp(&mut fp, idx)?;
++            idx += 1;
++        }
++        Ok((last_relevant, idx > 0))
+     }
+
+     pub fn update_entity(
+@@ -538,7 +711,7 @@
+         }
+         Ok(())
+     }
+-    fn create_new_entity(&mut self, bitreader: &mut Bitreader, entity_id: &i32, _events_to_emit: &mut Vec<GameEventInfo>) -> Result<(), DemoParserError> {
++    fn create_new_entity(&mut self, bitreader: &mut Bitreader, entity_id: &i32, _events_to_emit: &mut Vec<GameEventInfo>, bounded: bool) -> Result<(), DemoParserError> {
+         // Class id width is dynamic: ceil(log2(num_classes + 1)). Hardcoded 8 bits
+         // capped at 256 classes and broke on patches with more (14154+), causing
+         // bitstream desync and cascading EntityNotFound errors. cls_by_id.len()
+@@ -551,7 +724,8 @@
+         let entity_type = self.check_entity_type(&cls_id)?;
+         self.invalidate_inventory_snapshots();
+         match entity_type {
+-            EntityType::Projectile => {
++            EntityType::Projectile if !self.decode_plan.experimental_player_columns
++                || self.parse_grenades || self.cls_by_id[cls_id as usize].name.contains("Projectile") => {
+                 self.projectiles.insert(*entity_id);
+             }
+             EntityType::Rules => self.rules_entity_id = Some(*entity_id),
+@@ -587,7 +761,11 @@
+         if let Some(baseline_bytes) = self.baselines.get(&cls_id) {
+             let b = &baseline_bytes.clone();
+             let mut br = Bitreader::new(&b);
+-            self.update_entity(&mut br, *entity_id, true, &mut vec![], false)?;
++            if bounded {
++                self.update_carry(&mut br, *entity_id, None, &mut vec![], false)?;
++            } else {
++                self.update_entity(&mut br, *entity_id, true, &mut vec![], false)?;
++            }
+         }
+         Ok(())
+     }
+@@ -925,3 +1103,4 @@
+     }
+     false
+ }
++
+diff --git a/second_pass/parser.rs b/second_pass/parser.rs
+--- a/second_pass/parser.rs
++++ b/second_pass/parser.rs
+@@ -591,6 +591,24 @@
+             false => {
+                 if self.fullpackets_parsed == 0 && started_at != HEADER_ENDS_AT_BYTE {
+                     self.parse_full_packet(&bytes, true, buf)?;
++                    if let Some(carry) = self.segment_carry.take() {
++                        for (&(id, serial, class), props) in carry {
++                            let Some(Some(entity)) = self.entities.get_mut(id as usize) else {
++                                continue;
++                            };
++                            if entity.serial != serial || entity.cls_id != class {
++                                continue;
++                            }
++                            for (prop, value) in props {
++                                if let std::collections::hash_map::Entry::Vacant(entry) = entity.props.entry(*prop) {
++                                    if let Some(columns) = &mut self.sparse_scalar_columns {
++                                        columns.record(id, *prop, value);
++                                    }
++                                    entry.insert(value.clone());
++                                }
++                            }
++                        }
++                    }
+                     self.fullpackets_parsed += 1;
+                 } else {
+                     return Ok(true);
+@@ -685,7 +703,7 @@
+                         let profile_started = self.profile.start();
+                         self.parse_packet_ents(&msg_bytes, is_fullpacket)?;
+                         self.profile.parsed_entities(profile_started);
+-                        if !is_fullpacket {
++                        if !is_fullpacket && !self.collect_segment_end_only {
+                             let profile_started = self.profile.start();
+                             self.collect_entities();
+                             self.profile.collected_entities(profile_started);
+diff --git a/second_pass/parser_settings.rs b/second_pass/parser_settings.rs
+--- a/second_pass/parser_settings.rs
++++ b/second_pass/parser_settings.rs
+@@ -84,6 +84,9 @@
+     pub(crate) dense_column_slots: Vec<usize>,
+     pub(crate) shared_string_sources: Vec<Option<SharedStringSource>>,
+     pub(crate) sparse_scalar_columns: Option<SparseScalarColumns>,
++    pub(crate) segment_carry: Option<&'a crate::parse_demo::PlayerCarry>,
++    pub(crate) carry_bounds: Option<&'a [Option<super::entities::PathBound>]>,
++    pub(crate) collect_segment_end_only: bool,
+     pub header: HashMap<String, String>,
+     pub skins: Vec<EconItem>,
+     pub item_drops: Vec<EconItem>,
+@@ -252,7 +255,7 @@
+             first_pass_output.prop_controller.prop_infos.len(),
+             |slot| sparse_scalar_columns.as_ref().is_some_and(|sparse| sparse.is_deferred(slot)),
+         );
+-        let shared_string_sources = make_shared_string_sources(first_pass_output.prop_controller);
++        let shared_string_sources = make_shared_string_sources(first_pass_output.prop_controller, decode_plan.experimental_player_columns);
+         let property_profile = dense_player_columns.as_ref().and_then(|_| {
+             let count = first_pass_output.prop_controller.prop_infos.len();
+             let deferred = sparse_scalar_columns.as_ref()
+@@ -336,6 +339,9 @@
+             dense_column_slots,
+             shared_string_sources,
+             sparse_scalar_columns,
++            segment_carry: None,
++            carry_bounds: None,
++            collect_segment_end_only: false,
+             game_events: vec![],
+             wanted_events: first_pass_output.settings.wanted_events.clone(),
+             parse_entities: first_pass_output.settings.parse_ents,
+diff --git a/second_pass/variants.rs b/second_pass/variants.rs
+--- a/second_pass/variants.rs
++++ b/second_pass/variants.rs
+@@ -133,6 +133,9 @@
+
+ impl StringDictionary {
+     pub fn len(&self) -> usize { self.rows.len() }
++
++    pub fn codes(&self) -> &[u32] { &self.rows }
++    pub fn values(&self) -> &[Arc<str>] { &self.values }
+
+     pub fn get(&self, row: usize) -> Option<&str> {
+         let id = *self.rows.get(row)?;
+diff --git a/second_pass/game_events.rs b/second_pass/game_events.rs
+--- a/second_pass/game_events.rs
++++ b/second_pass/game_events.rs
+@@ -525,6 +525,6 @@
+         };
+         if let Some(convars) = &convar.convars {
+-            let mut fields = vec![];
+             for var in &convars.cvars {
++                let mut fields = vec![];
+                 fields.push(EventField {
+                     data: Some(Variant::String(var.value().to_owned())),
+@@ -542,5 +542,5 @@
+                 let ge = GameEvent {
+                     name: "server_cvar".to_string(),
+-                    fields: fields.clone(),
++                    fields,
+                     tick: self.tick,
+                 };

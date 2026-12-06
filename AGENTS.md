@@ -1,17 +1,15 @@
-# DemoTracer public playback source
+# DemoTracer
 
-Use main for routine work. This repository contains AGPL playback modules,
-shared runtime code and DTR v13 contracts. Preserve upstream licenses.
+Use main for routine work. The GUI, converter and Playback are AGPL-3.0-only.
+Preserve third-party licenses, upstream attribution and the parser gitlink.
+Keep private history, credentials, signing keys, demos, logs and local data out.
+Keep the DTR v13 container and v12 record contracts aligned across all modules.
+Bump the GUI and Playback together. Review and release from the same commit.
 
-Never add desktop GUI/converter sources, private workflows, private configuration,
-demos, recordings, credentials, build outputs or private repository history.
-Do not merge the private development branch. Keep the DTR v13 container and v12 record contracts aligned.
-
-Run node tooling/scripts/check-public-source.mjs, then
-pwsh -NoProfile -File tooling/scripts/check-playback-contract.ps1 and
-pwsh -NoProfile -File tooling/scripts/test-css.ps1. Native changes also require
-the affected runtime's tools/check.ps1 -NativeBuild and Release CTest suite.
-Packaging uses tooling/scripts/package-server.ps1 and needs no desktop checkout.
+Follow docs/DEVELOPMENT.md for validation. Run the relevant product tests,
+node tooling/scripts/check-source-layout.mjs --require-checkout and
+pwsh -NoProfile -File tooling/scripts/check-release-contract.ps1.
+Native changes also require the affected runtime's Release build and CTest suite.
 
 Never assign replay control to humans. Release all replay ownership, injected
 input, locks and transient state on every completion and failure path.

@@ -18,6 +18,28 @@ public sealed class ReplayLifecycleBoundaryTests
     private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
 
     [Fact]
+    public void SightHandoffWaitsForLiveOwnershipAndClearsOnRelease()
+    {
+        var session = GetField<object>(CreatePlugin(), "_session");
+        var frozen = GetProperty<HashSet<int>>(session, "FreezePrerollSlots");
+        var resumed = GetProperty<HashSet<int>>(session, "ResumedFreezePrerollSlots");
+        var baselines = GetProperty<Dictionary<int, DemoTracerPlugin.ReplaySightBaseline>>(session, "LiveSightBaselines");
+        var getLive = session.GetType().GetMethod("TryGetLiveSightBaseline")!;
+        bool Eligible() => (bool)getLive.Invoke(session, [4, null])!;
+
+        frozen.Add(4);
+        baselines[4] = new(10f, 41, 8f);
+        Assert.False(Eligible());
+        frozen.Remove(4);
+        resumed.Add(4);
+        Assert.False(Eligible());
+        resumed.Remove(4);
+        Assert.True(Eligible());
+        session.GetType().GetMethod("ClearSlotExecution")!.Invoke(session, [4]);
+        Assert.False(Eligible());
+    }
+
+    [Fact]
     public void NaturalBoundaryKeepsCosmeticsWithoutReplayOwnershipAndExplicitUnloadClearsThem()
     {
         var plugin = CreatePlugin();

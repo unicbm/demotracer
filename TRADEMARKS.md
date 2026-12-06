@@ -1,6 +1,6 @@
 # Trademark and Official Build Policy
 
-DemoTracer playback source is open source under AGPL-3.0-only. That license does
+DemoTracer first-party product code is licensed under AGPL-3.0-only. That license does
 not grant permission to misrepresent a modified distribution as an official
 release from this project.
 

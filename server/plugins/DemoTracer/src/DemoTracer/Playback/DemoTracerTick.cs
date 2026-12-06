@@ -58,6 +58,7 @@ public sealed partial class DemoTracerPlugin
 
         playerSnapshot ??= BuildTickPlayerSnapshot(_tickPlayerSnapshot);
         var activeSlotCount = 0;
+        float? contactTime = HandoffIncludesContact(_handoffMode) ? Server.CurrentTime : null;
         for (var trackedIndex = 0; trackedIndex < trackedSlotCount; trackedIndex++)
         {
             var slot = activeSlots[trackedIndex];
@@ -76,8 +77,7 @@ public sealed partial class DemoTracerPlugin
                 StopReplaySlot(slot, "dead_replay_target");
                 continue;
             }
-            if (HandoffIncludesContact(_handoffMode) &&
-                ReplayBotHasContact(slot, out var contactReason))
+            if (contactTime is float now && ReplayBotHasContact(slot, now, out var contactReason))
             {
                 HandoffActiveReplays($"enemy_contact_{contactReason}_slot{slot}", slot);
                 continue;

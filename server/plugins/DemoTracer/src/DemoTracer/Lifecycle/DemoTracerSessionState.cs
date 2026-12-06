@@ -35,7 +35,7 @@ public sealed partial class DemoTracerPlugin
         public HashSet<int> WeaponLoadoutSyncedSlots { get; } = [];
         public ReplayPawnEquipmentSyncTracker PawnEquipmentSync { get; } = new();
         public HashSet<int> BalanceInitializedSlots { get; } = [];
-        public Dictionary<int, uint> ReplayPerceptionBaselineSerial { get; } = [];
+        public Dictionary<int, ReplaySightBaseline> LiveSightBaselines { get; } = [];
         public Dictionary<int, PendingBulletHit> PendingBulletHits { get; } = [];
         public Dictionary<int, PendingBulletDamage> PendingBulletDamages { get; } = [];
         public HashSet<int> CosmeticSyncedSlots { get; } = [];
@@ -52,6 +52,13 @@ public sealed partial class DemoTracerPlugin
         public bool FreezePrerollStarted { get; set; }
 
         public long NextReplayIdentityGeneration { get; set; }
+
+        public bool TryGetLiveSightBaseline(int slot, out ReplaySightBaseline baseline)
+        {
+            // A resumed pre-roll is committed by the scheduled live start on the next frame.
+            return LiveSightBaselines.TryGetValue(slot, out baseline) &&
+                   !FreezePrerollSlots.Contains(slot) && !ResumedFreezePrerollSlots.Contains(slot);
+        }
 
         public void ClearWeaponSelection(int slot)
         {
@@ -77,7 +84,7 @@ public sealed partial class DemoTracerPlugin
             ResumedFreezePrerollSlots.Remove(slot);
             ReplayInventoryBySlot.Remove(slot);
             LastPingTick.Remove(slot);
-            ReplayPerceptionBaselineSerial.Remove(slot);
+            LiveSightBaselines.Remove(slot);
             PendingBulletHits.Remove(slot);
             PendingBulletDamages.Remove(slot);
         }
@@ -92,7 +99,7 @@ public sealed partial class DemoTracerPlugin
             ReplayInventoryBySlot.Clear();
             LastPingTick.Clear();
             RebuiltInventorySlots.Clear();
-            ReplayPerceptionBaselineSerial.Clear();
+            LiveSightBaselines.Clear();
             PendingBulletHits.Clear();
             PendingBulletDamages.Clear();
             SafeC4Aligned = false;

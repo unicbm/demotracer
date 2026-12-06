@@ -86,12 +86,8 @@ foreach ($repositoryPath in $repositoryFiles) {
     $source = [System.IO.File]::ReadAllText($absolutePath)
     $prefixLength = [Math]::Min(640, $source.Length)
     $prefix = $source.Substring(0, $prefixLength)
-    $expectedLicenseMarker = $licenseMarker
-    if ($relativePath.StartsWith("desktop\", [System.StringComparison]::OrdinalIgnoreCase)) {
-        $expectedLicenseMarker = "Licensed under the DemoTracer proprietary license."
-    }
     if (-not $prefix.Contains($copyrightMarker, [System.StringComparison]::Ordinal) -or
-        -not $prefix.Contains($expectedLicenseMarker, [System.StringComparison]::Ordinal)) {
+        -not $prefix.Contains($licenseMarker, [System.StringComparison]::Ordinal)) {
         $missingHeaders.Add($relativePath)
     }
 }

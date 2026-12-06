@@ -1,0 +1,296 @@
+name: Release NSIS
+
+on:
+  workflow_dispatch:
+    inputs:
+      check_configuration_only:
+        description: Check release credentials and service access without building or publishing
+        type: boolean
+        default: false
+      publish:
+        description: Sign and publish the version on main to GitHub and the stable updater
+        type: boolean
+        default: false
+      allow_unsigned_installer:
+        description: Publish without Windows Authenticode (updater signing remains mandatory)
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-nsis
+  cancel-in-progress: false
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  PUBLISH_RELEASE: ${{ inputs.publish || false }}
+  PUBLIC_RELEASE_REPOSITORY: unicbm/demotracer
+
+jobs:
+  release-configuration:
+    if: github.repository == 'unicbm/demotracer' && github.ref == 'refs/heads/main' && (inputs.publish || inputs.check_configuration_only)
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    environment: release
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Check release credentials and read-only service access
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          WINDOWS_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned_installer || false }}
+        run: |
+          $required = @{
+            GITHUB_TOKEN = $env:GH_TOKEN
+            CLOUDFLARE_API_TOKEN = $env:CLOUDFLARE_API_TOKEN
+            CLOUDFLARE_ACCOUNT_ID = $env:CLOUDFLARE_ACCOUNT_ID
+            TAURI_SIGNING_PRIVATE_KEY = $env:UPDATER_KEY
+          }
+          $missing = @($required.Keys | Where-Object { [string]::IsNullOrWhiteSpace($required[$_]) } | Sort-Object)
+          if ($missing.Count) { throw "Missing release environment secrets: $($missing -join ', ')" }
+          if ($env:ALLOW_UNSIGNED -ne 'true' -and -not $env:WINDOWS_PFX) { throw 'WINDOWS_CERTIFICATE_PFX_BASE64 is required unless allow_unsigned_installer is enabled.' }
+          gh api "repos/$env:PUBLIC_RELEASE_REPOSITORY/actions/artifacts?per_page=1" --silent
+          if ($LASTEXITCODE -ne 0) { throw 'GITHUB_TOKEN cannot read public Playback CI artifacts.' }
+          gh api "repos/$env:PUBLIC_RELEASE_REPOSITORY/releases?per_page=1" --silent
+          if ($LASTEXITCODE -ne 0) { throw 'GITHUB_TOKEN cannot access public releases.' }
+          $bucket = npx.cmd --yes wrangler@4.118.0 r2 bucket info cs2-demotracer-releases --json
+          if ($LASTEXITCODE -ne 0) { throw 'Cloudflare credentials cannot access the release bucket.' }
+          Write-Host 'Release secrets are present; GitHub artifact/release access and R2 bucket access passed. No release or object was written.'
+
+  full-validation:
+    needs: release-configuration
+    if: ${{ !cancelled() && github.repository == 'unicbm/demotracer' && !inputs.check_configuration_only && (needs.release-configuration.result == 'success' || needs.release-configuration.result == 'skipped') }}
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
+
+  build-windows-nsis:
+    needs: full-validation
+    if: ${{ !cancelled() && needs.full-validation.result == 'success' && github.repository == 'unicbm/demotracer' && (!inputs.publish || github.ref == 'refs/heads/main') }}
+    runs-on: windows-latest
+    timeout-minutes: 40
+    environment: ${{ inputs.publish && 'release' || 'build' }}
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check clean release source
+        shell: pwsh
+        run: |
+          tooling/scripts/assert-clean-worktree.ps1
+          $commit = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $commit -ne $env:GITHUB_SHA) { throw 'Build checkout must match the commit validated by CI.' }
+
+      - name: Validate publication and read component versions
+        if: env.PUBLISH_RELEASE == 'true'
+        id: release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          R2_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          R2_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WINDOWS_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned_installer || false }}
+        run: |
+          foreach ($value in @($env:UPDATER_KEY, $env:R2_TOKEN, $env:R2_ACCOUNT, $env:GH_TOKEN)) {
+            if ([string]::IsNullOrWhiteSpace($value)) { throw 'Configure the release environment signing and R2 secrets first.' }
+          }
+          if ($env:ALLOW_UNSIGNED -ne 'true' -and -not $env:WINDOWS_PFX) { throw 'Windows signing certificate is required unless explicitly disabled.' }
+          $version = (Get-Content desktop/gui/package.json -Raw | ConvertFrom-Json).version
+          $plugin = Get-Content server/plugins/DemoTracer/src/DemoTracer/Lifecycle/DemoTracerPlugin.cs -Raw
+          $playback = [regex]::Match($plugin, 'ModuleVersion\s*=>\s*"([^"]+)"').Groups[1].Value
+          tooling/scripts/check-release-contract.ps1 -Version $version -PlaybackVersion $playback
+          foreach ($path in @("tooling/release/release-notes.v$version.json", "tooling/release/github-release.v$version.md")) {
+            if (-not (Test-Path -LiteralPath $path)) { throw "Missing release notes: $path" }
+          }
+          $stable = Invoke-RestMethod "https://releases.detr.site/channels/stable/latest.json?check=$env:GITHUB_RUN_ID"
+          if ([version]$version -le [version]$stable.version) { throw 'Publication requires a GUI version newer than stable.' }
+          $releaseTags = gh api "repos/$env:PUBLIC_RELEASE_REPOSITORY/releases" --paginate --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect existing GitHub releases.' }
+          if ($releaseTags -contains "v$version") { throw 'Release already exists; inspect it before retrying publication.' }
+          $tag = git tag --list "v$version"
+          if ($tag) {
+            $commit = git rev-list -n 1 "v$version"
+            if ($LASTEXITCODE -ne 0 -or $commit -ne $env:GITHUB_SHA) { throw 'Release tag belongs to another commit.' }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "playback=$playback" >> $env:GITHUB_OUTPUT
+
+      - name: Download Playback bundle from this run
+        if: env.PUBLISH_RELEASE == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: demotracer-playback-windows-x64
+          path: dist
+
+      - name: Read professional identity source pin
+        id: pro-steamid-source
+        shell: pwsh
+        run: |
+          $source = Get-Content desktop\gui\pro-steamid-catalog-source.json -Raw | ConvertFrom-Json
+          "commit=$($source.commit)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Checkout professional identity source
+        uses: actions/checkout@v7
+        with:
+          repository: unicbm/CS2-pro-steamid-lib
+          ref: ${{ steps.pro-steamid-source.outputs.commit }}
+          path: .external/CS2-pro-steamid-lib
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Restore desktop Release cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop/gui/src-tauri -> target
+          shared-key: desktop-release
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: desktop/gui/package.json
+          run_install: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: desktop/gui/pnpm-lock.yaml
+
+      - name: Install desktop dependencies
+        working-directory: desktop/gui
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate professional identity snapshot
+        run: node desktop\gui\scripts\import-pro-steamid-catalog.mjs .external\CS2-pro-steamid-lib
+
+      - name: Build Windows NSIS installer
+        if: env.PUBLISH_RELEASE != 'true'
+        working-directory: desktop/gui
+        run: pnpm run tauri:build --target x86_64-pc-windows-msvc -- --locked
+
+      - name: Build and sign release assets
+        if: env.PUBLISH_RELEASE == 'true'
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          PLAYBACK_VERSION: ${{ steps.release.outputs.playback }}
+          PLAYBACK_SOURCE_COMMIT: ${{ github.sha }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WINDOWS_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned_installer || false }}
+        run: |
+          $releaseArgs = @{
+            Version = $env:RELEASE_VERSION
+            PlaybackVersion = $env:PLAYBACK_VERSION
+            SkipPlaybackPackage = $true
+            PlaybackSourceCommit = $env:PLAYBACK_SOURCE_COMMIT
+          }
+          $certificate = $null
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'demotracer-signing.pfx'
+          try {
+            if ($env:ALLOW_UNSIGNED -eq 'true') {
+              $releaseArgs.AllowUnsignedInstaller = $true
+            } else {
+              [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_PFX))
+              $password = if ($env:WINDOWS_PFX_PASSWORD) { ConvertTo-SecureString $env:WINDOWS_PFX_PASSWORD -AsPlainText -Force } else { [Security.SecureString]::new() }
+              $certificate = Import-PfxCertificate -FilePath $pfxPath -Password $password -CertStoreLocation Cert:\CurrentUser\My
+              $signer = @($certificate | Where-Object HasPrivateKey)
+              if ($signer.Count -ne 1) { throw 'Expected one Windows signing certificate with a private key.' }
+              $releaseArgs.CertificateThumbprint = $signer[0].Thumbprint
+            }
+            tooling/scripts/package-release.ps1 @releaseArgs
+          } finally {
+            if (Test-Path -LiteralPath $pfxPath) { Remove-Item -LiteralPath $pfxPath -Force }
+            foreach ($cert in $certificate) { Remove-Item -LiteralPath "Cert:\CurrentUser\My\$($cert.Thumbprint)" -Force }
+          }
+
+      - name: Record exact component sources
+        id: installer
+        shell: pwsh
+        run: |
+          $installerDir = 'desktop/gui/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
+          $version = (Get-Content desktop/gui/package.json -Raw | ConvertFrom-Json).version
+          $productName = (Get-Content desktop/gui/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).productName
+          $installer = "$installerDir/$($productName)_$($version)_x64-setup.exe"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw 'Expected NSIS installer not found' }
+          "path=$installer" >> $env:GITHUB_OUTPUT
+          tooling/scripts/write-component-manifest.ps1 -OutputPath "$installerDir/component-sources.json"
+
+      - name: Upload NSIS installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: demotracer-gui-${{ github.sha }}-windows-x64
+          path: |
+            ${{ steps.installer.outputs.path }}
+            desktop/gui/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/component-sources.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Preserve signed release payloads
+        if: env.PUBLISH_RELEASE == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: demotracer-release-${{ steps.release.outputs.version }}
+          path: |
+            dist/updater-v${{ steps.release.outputs.version }}/demotracer-gui-v${{ steps.release.outputs.version }}.exe
+            dist/updater-v${{ steps.release.outputs.version }}/demotracer-gui-v${{ steps.release.outputs.version }}.exe.sig
+            dist/updater-v${{ steps.release.outputs.version }}/demotracer-css-v${{ steps.release.outputs.playback }}.zip
+            dist/updater-v${{ steps.release.outputs.version }}/demotracer-css-v${{ steps.release.outputs.playback }}.zip.sig
+            dist/updater-v${{ steps.release.outputs.version }}/latest.json
+            dist/updater-v${{ steps.release.outputs.version }}/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Publish GitHub release and stable updater
+        if: env.PUBLISH_RELEASE == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_SOURCE_COMMIT: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          PLAYBACK_VERSION: ${{ steps.release.outputs.playback }}
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned_installer || false }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $playback = $env:PLAYBACK_VERSION
+          $assets = @("dist/release-v$version/demotracer-gui-v$version.exe", "dist/release-v$version/demotracer-css-v$playback.zip")
+          gh release create "v$version" @assets --repo $env:PUBLIC_RELEASE_REPOSITORY --target $env:PUBLIC_SOURCE_COMMIT --title "DemoTracer v$version" --notes-file "tooling/release/github-release.v$version.md" --draft
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create draft release.' }
+          $publishArgs = @{ Version = $version; PlaybackVersion = $playback }
+          if ($env:ALLOW_UNSIGNED -eq 'true') { $publishArgs.AllowUnsignedInstaller = $true }
+          tooling/scripts/publish-r2.ps1 @publishArgs
+          gh release edit "v$version" --repo $env:PUBLIC_RELEASE_REPOSITORY --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Stable updater is published; finish publishing the GitHub draft release.' }

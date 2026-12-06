@@ -83,10 +83,6 @@ public sealed partial class DemoTracerPlugin
         _retainedReplayViewmodelSlots.Remove(slot);
         _session.ReplaySlots.MarkPlaying(slot, loop, roundMedia);
         OnReplaySlotIdentityAvailable(slot);
-        _session.ReplayPerceptionBaselineSerial[slot] =
-            BotControllerNative.TryGetNativePerceptionState(slot, out var perception)
-                ? perception.UpdateSerial
-                : 0u;
     }
 
     private bool CanWriteReplaySlot(int slot, TickPlayerSnapshot? playerSnapshot = null)

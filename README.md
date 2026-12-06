@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/media/demotracer-logo-color.svg" alt="DemoTracer logo" width="112" height="112">
+  <img src="desktop/gui/brand/demotracer-logo-color.svg" alt="DemoTracer logo" width="112" height="112">
 </p>
 
 <h1 align="center">DemoTracer</h1>
@@ -10,14 +10,14 @@
 
 <p align="center">
   <a href="https://github.com/unicbm/demotracer/releases/latest"><strong>Download for Windows</strong></a>
-  · <a href="docs/COMMANDS.md">Playback commands</a>
+  · <a href="docs/README.md">Documentation</a>
   · <a href="docs/DEVELOPMENT.md">Development</a>
 </p>
 
 <p align="center">
   <img src="https://github.com/unicbm/demotracer/actions/workflows/ci.yml/badge.svg" alt="CI status">
   <img src="https://img.shields.io/badge/platform-Windows%20x64-0078D4" alt="Windows x64">
-  <img src="https://img.shields.io/badge/playback-AGPL--3.0--only-blue" alt="AGPL-3.0-only playback">
+  <img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="AGPL-3.0-only">
 </p>
 
 <p align="center">
@@ -42,7 +42,7 @@ Choose a download from the [latest release](https://github.com/unicbm/demotracer
    [server requirements](server/README.md#shared-hook-runtime).
 4. In **Settings → CS2**, select the CS2 folder and install the matched playback
    bundle (`demotracer-css-vVERSION.zip`). Metamod and CounterStrikeSharp are
-   installed separately. Keep GUI and Playback versions matched and the bundle's DLLs together.
+   installed separately. Update the GUI first and keep the bundle's DLLs together.
 5. Open a converted match and copy its playback command to the server console.
 
 Analysis and conversion work locally without a server or developer tools.
@@ -70,18 +70,21 @@ Simulator; during playback, BotRandomizer applies them to bots.
 
 ## What Can Be Replayed
 
-Depending on the source demo and selected options, a replay can preserve:
+The replay pipeline consumes these demo data where available and enabled:
 
 - movement, view angles, buttons, and available subtick input;
-- weapons, purchases, drops, shooting history, and grenade throws;
+- weapons, purchases, drops, and grenade throws;
 - freeze-time pre-roll, names, chat, and optional voice;
 - demo-backed avatars, agents, crosshairs, viewmodels, knives, gloves, weapon
   finishes, stickers, charms, and music kits.
 
+Appearance writes are best-effort server requests, not confirmations of client
+rendering. Match statistics and team scores remain engine-owned.
+
 Movement uses native movement and input hooks. The app warns when a demo lacks
-essential input. Available subtick input and shooting history are exported
+essential input. Hook availability alone does not confirm successful playback.
+Available subtick input is exported
 automatically; freeze-time pre-roll follows the demo, capped at 120 seconds.
-Scores and match statistics are managed by CS2 during playback.
 
 ## Playback Results
 
@@ -114,18 +117,21 @@ enabled by default; active-user estimates require opt-in.
 Only artifacts attached by `unicbm` to this repository's GitHub Releases are
 official builds. See [Trademarks](TRADEMARKS.md).
 
-## Playback Development
-
-This public repository contains the playback plugin, native runtimes and DTR v13
-contracts. Downloads and issue reports for the desktop app also remain here.
+## Development
 
 ```powershell
-git clone https://github.com/unicbm/demotracer.git
+git clone --recurse-submodules https://github.com/unicbm/demotracer.git demotracer
 ```
 
-See [Development](docs/DEVELOPMENT.md) for playback builds and packaging,
-[Commands](docs/COMMANDS.md) for usage, [DTR format](docs/FORMAT.md) for the replay
-contract, and [Engine signatures](docs/SIGNATURES.md) for native integration.
+See [Development](docs/DEVELOPMENT.md) for builds and packaging,
+[Commands](docs/COMMANDS.md) for playback, and [Contributing](CONTRIBUTING.md)
+for changes. All references are in the [documentation index](docs/README.md).
+
+## Source Availability
+
+Starting with 1.7.0, the desktop GUI, converter and Playback ship together
+under [AGPL-3.0-only](LICENSE). For the exact source of a release, check out
+its version tag with submodules. Analysis and conversion run locally.
 
 ## Credits and License
 
@@ -139,11 +145,5 @@ Metamod:Source, and CounterStrikeSharp. `minidemo-encoder` provided an early
 foundation for reconstructing continuous movement from discrete demo
 trajectories.
 
-The GUI and first-party converter are proprietary and free for personal and
-commercial use under the [desktop license](DESKTOP_LICENSE.txt), also included
-with the official installer. Playback remains **AGPL-3.0-only** under
-[LICENSE](LICENSE), with corresponding source in this repository.
-
-Third-party components retain their own licenses, and previously published
-versions retain their original grants. See [Trademarks](TRADEMARKS.md) for naming
-and official-build rules.
+Third-party components and assets retain their own licenses. Earlier grants
+remain unchanged. See [Trademarks](TRADEMARKS.md) for the official build policy.

@@ -1,0 +1,11 @@
+DemoTracer desktop GUI and converter
+Copyright (c) 2026 unicbm
+
+The original DemoTracer desktop code in this release is licensed under the
+GNU Affero General Public License, version 3 only (AGPL-3.0-only).
+See the full license in ../LICENSE and the corresponding source at
+https://github.com/unicbm/demotracer.
+
+Third-party code, data, artwork and other assets retain their respective
+licenses and attribution. Earlier releases retain their original grants.
+See ../TRADEMARKS.md for the official build and trademark policy.

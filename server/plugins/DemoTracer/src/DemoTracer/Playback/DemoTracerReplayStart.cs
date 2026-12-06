@@ -532,7 +532,14 @@ public sealed partial class DemoTracerPlugin
         var started = RegisterReplayPawnForSlot(slot) &&
                       BotControllerNative.StartReplayAt(slot, false, startIndex);
         if (started)
+        {
             _session.ReplaySlots.Claim(slot);
+            // Manual starts can also occur during freeze. Freeze end arms those slots.
+            if (Utilities.GetGameRules()?.FreezePeriod == false)
+                CaptureLiveSightBaseline(slot);
+            else
+                _session.LiveSightBaselines.Remove(slot);
+        }
         else
             ClearReplayLeftHandDesiredLatch(slot);
         return started;
@@ -735,6 +742,7 @@ public sealed partial class DemoTracerPlugin
             // Never leave a held freeze command active after the server enters
             // live play. The normal next-frame start path may retry this slot.
             _ = BotControllerNative.StopReplay(slot);
+            _session.LiveSightBaselines.Remove(slot);
             _session.ResumedFreezePrerollSlots.Remove(slot);
         }
         _session.FreezePrerollSlots.Clear();

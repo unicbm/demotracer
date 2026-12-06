@@ -153,6 +153,9 @@ public sealed partial class DemoTracerPlugin
             return HookResult.Continue;
         }
 
+        // Keep the first live tick's sighting even if managed start runs one frame later.
+        foreach (var slot in _session.ReplaySlots.PlayingSlots)
+            CaptureLiveSightBaseline(slot);
         ResumeFreezePrerollReplays();
 
         var missingFreezePrerollSlots = MissingFreezePrerollResumeSlots();

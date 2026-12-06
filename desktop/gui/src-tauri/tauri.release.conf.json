@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../.generated/notices/DESKTOP_LICENSE.txt": "licenses/DESKTOP_LICENSE.txt",
+      "../.generated/notices/THIRD_PARTY_NOTICES.txt": "licenses/THIRD_PARTY_NOTICES.txt",
+      "../.generated/notices/professional-identity-sources.jsonl": "licenses/professional-identity-sources.jsonl"
+    }
+  }
+}
