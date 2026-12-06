@@ -29,8 +29,8 @@ tauri = { version = "=2.11.6", features = ["unstable"] }
 tauri-plugin-process = "=2.3.1"
 tauri-plugin-updater = "=2.12.0"
 semver = "=1.0.28"
-url = "=2.5.8"
-uuid = { version = "=1.29.0", features = ["v4"] }
+url = "=2.5.9"
+uuid = { version = "=1.29.3", features = ["v4"] }
 zip = { version = "=6.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 tauri-plugin-log = "=2.8.0"
 notify = "=8.2.1"
