@@ -125,8 +125,9 @@ After successful PR CI, the merge workflow checks the signed Dependabot commit,
 its exact SHA and changed files. Only routine web, Rust and NuGet patch/minor
 groups qualify for automatic squash merge. Review major versions, Actions,
 Tauri and parser changes manually. Coordinate updater pins with the playback
-contract, Node types with the CI runtime, and TypeScript majors with the UI
-checks. Merging a dependency PR never publishes a release.
+contract, Tauri CLI with the NSIS template, Node types with the CI runtime,
+and TypeScript majors with the UI checks. Merging a dependency PR never
+publishes a release.
 
 `Prepare version PR` aligns GUI and Playback. Set either version input to bump
 both; if both are supplied they must match. Bump both even for a GUI-only or

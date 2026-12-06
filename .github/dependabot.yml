@@ -22,6 +22,8 @@ updates:
     ignore:
       # Update both updater clients together with the playback contract.
       - dependency-name: '@tauri-apps/plugin-updater'
+      # The installer template embeds the reviewed CLI version.
+      - dependency-name: '@tauri-apps/cli'
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
       - dependency-name: typescript
@@ -49,6 +51,11 @@ updates:
       - dependency-name: phf
       - dependency-name: phf_macros
       - dependency-name: prost
+      - dependency-name: derive_more
+        update-types: ['version-update:semver-major']
+      # New zip majors change the file-name API used by import and playback.
+      - dependency-name: zip
+        update-types: ['version-update:semver-major']
     groups:
       review-tauri-rust:
         patterns: ['tauri', 'tauri-*']
