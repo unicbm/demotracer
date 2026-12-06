@@ -114,11 +114,19 @@ Use Release builds for performance measurements. Enable diagnostics only when ne
 Dependabot checks GitHub Actions, the GUI and telemetry pnpm packages, Cargo
 and NuGet on Mondays at 10:40 Asia/Shanghai. Renovate handles only the parser
 pin and cs2-lib catalog at 10:23 because they require regenerating lockfiles
-or data alongside the update. Bots open PRs for maintainer review. Automatic merge and
-release publication are disabled. Manual Renovate runs default to inspection;
+or data alongside the update. Renovate always requires maintainer review.
+Manual Renovate runs default to inspection;
 set `dry_run=false` to create PRs. Its `GITHUB_TOKEN` PRs require workflow approval
 before CI runs. Native SDK/KHook pins, engine profiles, CounterStrikeSharp, the
 Zstd decoder and ABI/API contracts are updated together manually.
+
+On main, require the GitHub Actions validate check against the latest base.
+After successful PR CI, the merge workflow checks the signed Dependabot commit,
+its exact SHA and changed files. Only routine web, Rust and NuGet patch/minor
+groups qualify for automatic squash merge. Review major versions, Actions,
+Tauri and parser changes manually. Coordinate updater pins with the playback
+contract, Node types with the CI runtime, and TypeScript majors with the UI
+checks. Merging a dependency PR never publishes a release.
 
 `Prepare version PR` aligns GUI and Playback. Set either version input to bump
 both; if both are supplied they must match. Bump both even for a GUI-only or
