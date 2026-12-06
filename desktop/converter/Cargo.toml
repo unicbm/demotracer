@@ -17,7 +17,7 @@ csgoproto = { path = "../../third_party/demoparser/src/csgoproto" }
 prost = "0.13.3"
 snap = "1.1.0"
 ahash = { version = "0.8.12", default-features = false, features = ["std", "no-rng"] }
-brotli = "8.0.4"
+brotli = "9.1.3"
 rayon = "1.12"
 regex = "1.13.1"
 serde = { version = "1.0.229", features = ["derive", "rc"] }
