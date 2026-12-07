@@ -54,6 +54,8 @@ dist/
 # Publish only maintained documentation; keep research and audits local.
 /docs/*
 !/docs/README.md
+!/docs/INSTALL.md
+!/docs/INSTALL.zh-CN.md
 !/docs/DEVELOPMENT.md
 !/docs/COMMANDS.md
 !/docs/FORMAT.md

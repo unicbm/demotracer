@@ -9,7 +9,12 @@
 </p>
 
 <p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/unicbm/demotracer/releases/latest"><strong>Download for Windows</strong></a>
+  · <a href="docs/INSTALL.md"><strong>Installation guide</strong></a>
   · <a href="docs/README.md">Documentation</a>
   · <a href="docs/DEVELOPMENT.md">Development</a>
 </p>
@@ -20,33 +25,22 @@
   <img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="AGPL-3.0-only">
 </p>
 
+## Get Started
+
+Windows 10/11 x64 · Microsoft Edge WebView2 · [Latest release](https://github.com/unicbm/demotracer/releases/latest) · [Install with a coding agent](docs/INSTALL.md#agent)
+
+| Goal | Download from **Assets** |
+| --- | --- |
+| [Analyze demos, inspect skins or export rounds](docs/INSTALL.md#analysis) | Just the `demotracer-gui-` **.exe**. No game plugins or server required. |
+| [Replay rounds with bots in CS2](docs/INSTALL.md#playback) | Also get the matching `demotracer-css-` **.zip**. Follow the guide to install Metamod and CounterStrikeSharp. |
+
+Playback controls bots only. [Restore your game setup](docs/INSTALL.md#restore) before matchmaking.
+
 <p align="center">
   <img src="docs/media/gui-match-analysis.png" alt="DemoTracer converted match overview with roster, score and playback controls" width="100%">
   <br>
   <sub>Inspect a converted match, choose where playback starts, and copy the ready-to-run server command.</sub>
 </p>
-
-## Get Started
-
-Choose a download from the [latest release](https://github.com/unicbm/demotracer/releases/latest):
-
-| File | Use |
-| --- | --- |
-| `demotracer-gui-vVERSION.exe` | Windows desktop app; recommended for most users. It can install the matched Playback bundle. |
-| `demotracer-css-vVERSION.zip` | Playback bundle for manual server installation; keep its version matched to the app. |
-
-1. Install the desktop app on Windows 10/11 x64 with Microsoft Edge WebView2.
-2. Analyze a demo, or import up to eight at once. Split recordings are merged
-   automatically. Select rounds and export them to the local replay library.
-3. For playback, prepare a local Windows x64 CS2 server following the
-   [server requirements](server/README.md#shared-hook-runtime).
-4. In **Settings → CS2**, select the CS2 folder and install the matched playback
-   bundle (`demotracer-css-vVERSION.zip`). Metamod and CounterStrikeSharp are
-   installed separately. Update the GUI first and keep the bundle's DLLs together.
-5. Open a converted match and copy its playback command to the server console.
-
-Analysis and conversion work locally without a server or developer tools.
-Playback controls bots only.
 
 ## Desktop Workflow
 
@@ -56,8 +50,8 @@ Playback controls bots only.
   <sub>Keep converted matches in a searchable local replay library.</sub>
 </p>
 
-Import archives, repair metadata, reconnect moved demos and keep notes in the
-library. Open a match for its roster, timeline and playback commands.
+Import up to eight demos at once. DemoTracer groups split recordings automatically.
+Search matches, add notes, repair metadata and reconnect moved files in the library.
 
 <p align="center">
   <img src="docs/media/gui-cosmetic-evidence.png" alt="DemoTracer player analysis with demo-backed cosmetic evidence" width="100%">
@@ -70,21 +64,13 @@ Simulator; during playback, BotRandomizer applies them to bots.
 
 ## What Can Be Replayed
 
-The replay pipeline consumes these demo data where available and enabled:
+Depending on the recording and settings, bots can reproduce movement, view angles,
+inputs, purchases, drops and throws. Playback can also include names, chat, voice,
+avatars, agents, crosshairs, viewmodels and cosmetics.
 
-- movement, view angles, buttons, and available subtick input;
-- weapons, purchases, drops, and grenade throws;
-- freeze-time pre-roll, names, chat, and optional voice;
-- demo-backed avatars, agents, crosshairs, viewmodels, knives, gloves, weapon
-  finishes, stickers, charms, and music kits.
-
-Appearance writes are best-effort server requests, not confirmations of client
-rendering. Match statistics and team scores remain engine-owned.
-
-Movement uses native movement and input hooks. The app warns when a demo lacks
-essential input. Hook availability alone does not confirm successful playback.
-Available subtick input is exported
-automatically; freeze-time pre-roll follows the demo, capped at 120 seconds.
+Available subtick inputs are exported automatically. Freeze-time pre-roll is
+capped at 120 seconds. Missing data can limit playback or prevent conversion.
+CS2 handles rendering, statistics and scores.
 
 ## Playback Results
 

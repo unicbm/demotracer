@@ -1,6 +1,9 @@
 # Playback server
 
-Install the matched Playback bundle from GUI **Settings → CS2** with CS2 closed.
+[First-time setup](../docs/INSTALL.md#playback) · [中文安装教程](../docs/INSTALL.zh-CN.md#playback)
+
+With CS2 closed, choose the game folder in **Settings → CS2 setup**, then install
+the matching Playback ZIP under **Updates → Manual installation**.
 It contains [DemoTracer](plugins/DemoTracer/README.md),
 [dtr-controller](runtime/dtr-controller/README.md),
 [dtr-hider](runtime/dtr-hider/README.md) and
