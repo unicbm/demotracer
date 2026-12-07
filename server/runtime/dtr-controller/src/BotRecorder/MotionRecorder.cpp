@@ -341,12 +341,13 @@ namespace BotController
 
         static int ReplayWeaponSelectForDef(int slot, int recordedDef)
         {
-            if (!ValidSlot(slot) || recordedDef < 0 ||
-                !WeaponLockerHooks::WeaponHooksReady())
+            if (!ValidSlot(slot))
                 return -1;
 
             ReplayState &p = g_rep[slot];
-            void *ws = WeaponLockerHooks::WsForSlot(slot);
+            void *ws = recordedDef >= 0 && WeaponLockerHooks::WeaponHooksReady()
+                           ? WeaponLockerHooks::WsForSlot(slot)
+                           : nullptr;
             if (!ws)
             {
                 InvalidateReplayWeaponCache(p);
@@ -379,13 +380,11 @@ namespace BotController
                                ? -1
                                : cachedEntIndex;
                 }
-
-                // Give/drop/replacement, in-place def mutation, entity reuse,
-                // or grenade-position change. Fall through to a full lookup
-                // immediately; do not negative-cache.
-                InvalidateReplayWeaponCache(p);
             }
 
+            // OnReplayCommandPre also reads this cache. A failed lookup after
+            // a switch must not pair the new source handle with the old item.
+            InvalidateReplayWeaponCache(p);
             int engineSlot = -1;
             unsigned int position = 0xFFFFFFFFu;
             void *weapon = WeaponLockerHooks::FindWeaponByDef(

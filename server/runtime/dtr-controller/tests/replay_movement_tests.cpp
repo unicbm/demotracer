@@ -551,6 +551,36 @@ namespace
         Check(Get<int>(services, surfaceOffset) == -1, "restored engine-owned ladder surface index");
     }
 
+    void MissingSwitchTargetDoesNotRestorePreviousItem()
+    {
+        namespace source = BotController::ReplaySourceState;
+        for (const int missingDef : {42, -1})
+        {
+            Reset(); weaponsAvailable = true;
+            auto ticks = Ticks();
+            ticks[0].weaponDefIndex = 7;
+            ticks[1].weaponDefIndex = missingDef;
+            ticks[2].weaponDefIndex = 7;
+            const source::Change changes[] = {
+                {0, source::ActiveWeaponHandle, 1234, 1},
+                {1, source::ActiveWeaponHandle, 5678, 1},
+            };
+            Check(mr::LoadReplay(slot, ticks.data(), 3, nullptr, 0) &&
+                  mr::LoadReplaySourceState(slot, changes, 2, 64, 1.0f / 64) &&
+                  mr::StartReplay(slot, false), "start missing switch target replay");
+            Prepare();
+            Check(deploys == 1, "initial item not selected");
+            mr::OnReplayCommit(slot, services.data());
+            weaponActive = false;
+            Prepare();
+            Check(deploys == 1, "missing target redeployed the previous item");
+            mr::OnReplayCommit(slot, services.data());
+            Prepare();
+            Check(deploys == 2, "missing target consumed the next source restore");
+            mr::StopReplay(slot);
+        }
+    }
+
     void WeaponSourceRestoresOnceAfterDeploy()
     {
         namespace source = BotController::ReplaySourceState;
@@ -740,6 +770,7 @@ int main()
     OnlyChangedSourceFieldsArePublished();
     CompactSourceClocksMatchDenseTimeline();
     LadderStartRequiresContact();
+    MissingSwitchTargetDoesNotRestorePreviousItem();
     WeaponSourceRestoresOnceAfterDeploy();
     mr::ClearAll();
     return 0;

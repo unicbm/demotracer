@@ -1,0 +1,4 @@
+{
+  "zh": "修复了 bot 在冻结时间结束前后投掷道具后可能提前退出回放的问题。正常的遇敌接管规则保持不变。请将桌面端和 Playback 一起更新至 1.7.1，已有的 .dtr 文件无需重新转换。",
+  "en": "Fixed a bug that could end bot playback early after a grenade throw near the end of freeze time or at round start. Enemy-contact handoff rules are unchanged. Update the desktop app and Playback together to 1.7.1. Existing .dtr files do not need to be reconverted."
+}
