@@ -167,18 +167,34 @@ impl SourceStateDelta {
 }
 
 impl SourceStateChunk {
+    pub(crate) fn player_ids(&self) -> impl Iterator<Item = u64> + '_ {
+        self.0.keys().copied()
+    }
+
+    #[cfg(test)]
     pub(crate) fn encode(samples: impl IntoIterator<Item = (u64, SourceState)>) -> Self {
-        let mut players = BTreeMap::<u64, (SourceState, Vec<SourceStateDelta>)>::new();
+        Self::encode_with(samples, SourceState::get)
+    }
+
+    pub(crate) fn encode_with<T>(
+        samples: impl IntoIterator<Item = (u64, T)>,
+        read: impl Fn(&T, usize) -> Option<u32>,
+    ) -> Self {
+        let mut players = BTreeMap::new();
         for (row, (player, next)) in samples.into_iter().enumerate() {
             assert!(row < SOURCE_STATE_CHUNK_ROWS);
-            let (previous, changes) = players.entry(player).or_default();
-            for field in 0..SOURCE_FIELDS.len() {
-                let value = next.get(field);
-                if previous.get(field) != value {
+            // Compare column bits directly, including transitions to missing,
+            // without allocating a full temporary SourceState for every row.
+            let (previous, changes) = players
+                .entry(player)
+                .or_insert_with(|| ([None; SOURCE_FIELDS.len()], Vec::new()));
+            for (field, last) in previous.iter_mut().enumerate() {
+                let value = read(&next, field);
+                if *last != value {
                     changes.push(SourceStateDelta::new(row, field, value));
+                    *last = value;
                 }
             }
-            *previous = next;
         }
         Self(
             players
@@ -328,6 +344,32 @@ pub fn changes_between(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chunk_preserves_missing_and_signed_zero_per_player() {
+        let samples = [
+            (1, Some(0)),
+            (2, Some((-0.0_f32).to_bits())),
+            (1, None),
+            (2, Some(0)),
+        ];
+        let states = ParsedSourceStates {
+            chunks: vec![SourceStateChunk::encode_with(samples, |value, id| {
+                if id == 2 {
+                    *value
+                } else {
+                    None
+                }
+            })],
+        };
+        let mut a = states.cursor(1);
+        let mut b = states.cursor(2);
+        assert_eq!(a.seek(NonZeroUsize::new(1)).get(2), Some(0));
+        assert_eq!(b.seek(NonZeroUsize::new(2)).get(2), samples[1].1);
+        assert_eq!(a.seek(NonZeroUsize::new(3)).get(2), None);
+        assert_eq!(b.seek(NonZeroUsize::new(4)).get(2), Some(0));
+    }
+
     #[test]
     fn conversion_keeps_one_clock_run_and_omits_runtime_owned_fields() {
         let mut previous = SourceState::default();

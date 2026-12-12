@@ -1,92 +1,7 @@
 diff --git a/parse_demo.rs b/parse_demo.rs
 --- a/parse_demo.rs
 +++ b/parse_demo.rs
-@@ -20,6 +20,84 @@
-
- pub const HEADER_ENDS_AT_BYTE: usize = 16;
-
-+// Full packets reconstruct network entities, but do not seed every property
-+// synthesized from player commands and events. Match the serial as well as
-+// the index before carrying those properties into the next segment.
-+pub(crate) type PlayerCarry = AHashMap<(i32, u32, u32), AHashMap<u32, Variant>>;
-+
-+fn segment_player_carries(
-+    bytes: &[u8],
-+    input: &FirstPassOutput,
-+) -> Result<AHashMap<usize, PlayerCarry>, DemoParserError> {
-+    let offsets = &input.fullpacket_offsets;
-+    if offsets.len() < 2 {
-+        return Ok(AHashMap::default());
-+    }
-+    let mut controller = input.prop_controller.clone();
-+    controller.prop_infos.retain(|p| {
-+        p.prop_friendly_name == "damage_total" || p.prop_friendly_name.starts_with("usercmd_")
-+    });
-+    let ids: Vec<_> = controller.prop_infos.iter().map(|p| p.id).collect();
-+    if ids.is_empty() {
-+        return Ok(AHashMap::default());
-+    }
-+    let mut settings = input.settings.clone();
-+    settings.parse_projectiles = false;
-+    settings.collect_projectile_records = false;
-+    settings.parse_grenades = false;
-+    settings.wanted_events.clear();
-+    let mut summary = input.clone();
-+    summary.settings = &settings;
-+    summary.prop_controller = &controller;
-+    let plan = DecodePlan {
-+        project_entity_state: true,
-+        ..DecodePlan::PLAYER_ROWS_ONLY
-+    };
-+    // Controller metadata also resolves a usercmd with no explicit pawn handle.
-+    let special = &controller.special_ids;
-+    let mut needed = ids.clone();
-+    needed.extend([special.player_name, special.teamnum, special.steamid, special.player_pawn, special.team_team_num].into_iter().flatten());
-+    let bounds: Vec<_> = input.cls_by_id.iter()
-+        .map(|class| crate::second_pass::entities::compute_bound(&class.serializer, &needed))
-+        .collect();
-+    let ends: Vec<_> = offsets[..offsets.len() - 1]
-+        .par_iter()
-+        .map(|offset| {
-+            let mut worker = SecondPassParser::new(summary.clone(), *offset, false, None, plan)?;
-+            worker.carry_bounds = Some(&bounds);
-+            worker.collect_segment_end_only = true;
-+            worker.sparse_scalar_columns = None;
-+            worker.start(bytes)?;
-+            let mut end = PlayerCarry::default();
-+            for entity in worker.entities.iter().flatten() {
-+                let class = &worker.cls_by_id[entity.cls_id as usize];
-+                if matches!(class.name.as_str(), "CCSPlayerPawn" | "CCSPlayerController") {
-+                    let props = ids
-+                        .iter()
-+                        .filter_map(|id| Some((*id, entity.props.get(id)?.clone())))
-+                        .collect();
-+                    end.insert((entity.entity_id, entity.serial, entity.cls_id), props);
-+                }
-+            }
-+            Ok(end)
-+        })
-+        .collect::<Result<_, DemoParserError>>()?;
-+    let mut carries: AHashMap<usize, PlayerCarry> = AHashMap::default();
-+    for (index, mut end) in ends.into_iter().enumerate() {
-+        if let Some(previous) = carries.get(&offsets[index]) {
-+            for (identity, props) in &mut end {
-+                if let Some(old) = previous.get(identity) {
-+                    for (id, value) in old {
-+                        props.entry(*id).or_insert_with(|| value.clone());
-+                    }
-+                }
-+            }
-+        }
-+        carries.insert(offsets[index + 1], end);
-+    }
-+    Ok(carries)
-+}
-+
- /// Opt-in coarse wall-clock timing shared with converter stages.
- pub struct ProfileTimer {
-     label: &'static str,
-@@ -47,6 +125,7 @@
+@@ -47,6 +47,7 @@
  pub struct DecodePlan {
      /// Opt-in: retain requested properties plus every parser dependency.
      pub project_entity_state: bool,
@@ -94,7 +9,7 @@ diff --git a/parse_demo.rs b/parse_demo.rs
      pub game_events: bool,
      pub voice_data: bool,
      pub item_drops: bool,
-@@ -57,6 +136,7 @@
+@@ -57,6 +58,7 @@
  impl DecodePlan {
      pub const FULL: Self = Self {
          project_entity_state: false,
@@ -102,7 +17,7 @@ diff --git a/parse_demo.rs b/parse_demo.rs
          game_events: true,
          voice_data: true,
          item_drops: true,
-@@ -70,6 +150,7 @@
+@@ -70,6 +72,7 @@
      /// unless synthetic velocity happens to be requested.
      pub const FULL_PLAYER_ROWS: Self = Self {
          project_entity_state: false,
@@ -110,7 +25,7 @@ diff --git a/parse_demo.rs b/parse_demo.rs
          game_events: true,
          voice_data: true,
          item_drops: true,
-@@ -82,6 +163,7 @@
+@@ -82,6 +85,7 @@
      /// strict player-row overlay are skipped.
      pub const PLAYER_ROWS_ONLY: Self = Self {
          project_entity_state: false,
@@ -118,16 +33,21 @@ diff --git a/parse_demo.rs b/parse_demo.rs
          game_events: false,
          voice_data: false,
          item_drops: false,
-@@ -93,6 +175,8 @@
+@@ -90,9 +94,13 @@
+     };
+ }
+
++pub use crate::equipment::PlayerColumnBatch;
++
  #[derive(Debug)]
  pub struct DemoOutput {
      pub df: AHashMap<u32, PropColumn>,
 +    /// Ordered column batches for ParallelPlayerColumns. Other modes return a single df.
-+    pub player_column_batches: Vec<AHashMap<u32, PropColumn>>,
++    pub player_column_batches: Vec<PlayerColumnBatch>,
      pub game_events: Vec<GameEvent>,
      pub skins: Vec<EconItem>,
      pub item_drops: Vec<EconItem>,
-@@ -122,6 +206,7 @@
+@@ -122,6 +130,7 @@
  pub enum ParsingMode {
      ForceSingleThreaded,
      ForceMultiThreaded,
@@ -135,7 +55,7 @@ diff --git a/parse_demo.rs b/parse_demo.rs
      Normal,
  }
 
-@@ -158,7 +243,7 @@
+@@ -158,7 +167,7 @@
          if self.parsing_mode == ParsingMode::Normal
              && check_multithreadability(&self.input.wanted_player_props)
              && !(self.parsing_mode == ParsingMode::ForceSingleThreaded)
@@ -144,7 +64,7 @@ diff --git a/parse_demo.rs b/parse_demo.rs
          {
              return self.second_pass_multi_threaded(demo_bytes, first_pass_output, profile);
          } else {
-@@ -166,12 +251,18 @@
+@@ -166,12 +175,16 @@
          }
      }
 
@@ -154,27 +74,26 @@ diff --git a/parse_demo.rs b/parse_demo.rs
          if profile {
              eprintln!("[demotracer-profile] second_pass_mode=multi segments={} threads={}", first_pass_output.fullpacket_offsets.len(), rayon::current_num_threads());
          }
-         let decode_plan = self.decode_plan;
-+        let carries = if self.parsing_mode == ParsingMode::ParallelPlayerColumns {
+-        let decode_plan = self.decode_plan;
++        let mut decode_plan = self.decode_plan;
++        if self.parsing_mode == ParsingMode::ParallelPlayerColumns {
++            decode_plan.experimental_player_columns = true;
 +            first_pass_output.fullpacket_offsets.sort_unstable();
-+            segment_player_carries(outer_bytes, &first_pass_output)?
-+        } else {
-+            AHashMap::default()
-+        };
++        }
          let second_pass_outputs: Vec<Result<SecondPassOutput, DemoParserError>> = first_pass_output
              .fullpacket_offsets
              .par_iter()
-@@ -183,6 +274,9 @@
-                     None,
-                     decode_plan,
-                 )?;
-+                if let Some(carry) = carries.get(offset) {
-+                    parser.segment_carry = Some(carry);
-+                }
-                 parser.start(outer_bytes)?;
-                 Ok(parser.create_output())
-             })
-@@ -377,6 +471,7 @@
+@@ -195,6 +208,9 @@
+                 Ok(r) => ok.push(r),
+             };
+         }
++        if self.parsing_mode == ParsingMode::ParallelPlayerColumns {
++            crate::player_carry::stitch(&mut ok, &first_pass_output);
++        }
+         if let Some(started) = started {
+             eprintln!("[demotracer-profile] second_pass_ms={:.3}", started.elapsed().as_secs_f64() * 1000.0);
+         }
+@@ -377,6 +393,7 @@
                  skins: output.skins,
                  convars: output.convars,
                  df: output.df,
@@ -182,21 +101,45 @@ diff --git a/parse_demo.rs b/parse_demo.rs
                  header: Some(first_pass_output.header),
                  game_events_counter: output.game_events_counter,
                  projectiles: output.projectiles,
-@@ -428,7 +523,12 @@
+@@ -387,7 +404,9 @@
+             };
+         }
+
+-        let mut dfs = Vec::with_capacity(outputs.len());
++        let batched = self.parsing_mode == ParsingMode::ParallelPlayerColumns && self.input.wanted_ticks.is_empty();
++        let mut batches = Vec::new();
++        let mut dfs = Vec::new();
+         let mut per_players: AHashMap<u64, Vec<AHashMap<u32, PropColumn>>> = AHashMap::default();
+         let mut all_game_events = AHashSet::default();
+         let mut all_prop_names = Vec::new();
+@@ -403,7 +422,11 @@
+         let mut voice_data = Vec::new();
+
+         for output in outputs {
+-            dfs.push(output.df);
++            if batched {
++                batches.push(PlayerColumnBatch { columns: output.df, snapshot_rows: output.snapshot_rows });
++            } else {
++                dfs.push(output.df);
++            }
+             for event_name in output.game_events_counter {
+                 all_game_events.insert(event_name);
+             }
+@@ -428,7 +451,12 @@
              voice_data.extend(output.voice_data);
          }
 
 -        let all_dfs_combined = self.combine_dfs(dfs, false);
 +        let (all_dfs_combined, player_column_batches) =
-+            if self.parsing_mode == ParsingMode::ParallelPlayerColumns && self.input.wanted_ticks.is_empty() {
-+                (AHashMap::default(), dfs)
++            if batched {
++                (AHashMap::default(), batches)
 +            } else {
 +                (self.combine_dfs(dfs, false), Vec::new())
 +            };
          all_prop_names.sort();
          all_prop_names.dedup();
          // Remove temp props
-@@ -455,6 +555,7 @@
+@@ -455,6 +483,7 @@
              skins,
              convars,
              df: all_dfs_combined,
@@ -221,7 +164,67 @@ diff --git a/second_pass/collect_data.rs b/second_pass/collect_data.rs
              (PropType::Controller, "CCSPlayerController.m_szCrosshairCodes", _) => Some(Controller),
              (PropType::Team, "CCSTeam.m_szTeamname" | "CCSTeam.m_szClanTeamname", _) => Some(Team),
              (PropType::Weapon, "m_szCustomName", _) => Some(Weapon),
-@@ -794,6 +795,15 @@
+@@ -448,6 +449,10 @@
+             if !self.wanted_players.is_empty() && !self.wanted_players.contains(&player_steamid) {
+                 continue;
+             }
++            if self.decode_plan.experimental_player_columns {
++                let entity = |id: i32| self.entities.get(id as usize)?.as_ref();
++                self.opening_rows.record(entity(*entity_id), player.controller_entid.and_then(entity));
++            }
+             let mut velocity_indicies: Option<Vec<usize>> = None;
+             let mut button_mask: Option<Option<u64>> = None;
+             if self.order_by_steamid {
+@@ -488,6 +493,8 @@
+         // The immutable property list and dense columns share their order for
+         // the entire second pass. Detaching the columns allows normal getters
+         // and their per-player caches without a hash lookup for every cell.
++        let mut snapshots = std::mem::take(&mut self.snapshots);
++        let mut opening = std::mem::take(&mut self.opening_rows);
+         let mut sparse = self.sparse_scalar_columns.take();
+         let mut property_profile = self.property_profile.take();
+         for (entity_id, player) in &self.players {
+@@ -496,14 +503,20 @@
+                 continue;
+             }
+             let row = RowCollectionContext::new(self, *entity_id, player);
++            if self.decode_plan.experimental_player_columns {
++                opening.record(row.pawn, row.controller);
++            }
+             if let Some(sparse) = sparse.as_mut() {
+                 sparse.record_linked_row([row.pawn, row.controller, row.rules, row.team, row.weapon]
+                     .map(|entity| entity.map(|entity| entity.entity_id)));
+             }
++            let changed = snapshots.record(*entity_id, self.inventory_generation, row.team.map(|entity| entity.entity_id),
++                row.weapon.map(|entity| entity.entity_id), row.metadata_weapon_id);
++            let slots = self.dense_column_slots.iter().chain(changed);
+             let mut button_mask = None;
+             if property_profile.as_mut().is_some_and(|profile| profile.sample_row()) {
+                 let profile = property_profile.as_mut().unwrap();
+-                for &slot in &self.dense_column_slots {
++                for &slot in slots {
+                     let prop_info = &self.prop_controller.prop_infos[slot];
+                     let column = &mut columns[slot];
+                     let started = std::time::Instant::now();
+@@ -514,7 +527,7 @@
+                     profile.record(slot, started);
+                 }
+             } else {
+-                for &slot in &self.dense_column_slots {
++                for &slot in slots {
+                     let prop_info = &self.prop_controller.prop_infos[slot];
+                     let column = &mut columns[slot];
+                     if !self.push_dense_shared_string(self.shared_string_sources[slot], prop_info, player, &row, column) {
+@@ -524,6 +537,8 @@
+                 }
+             }
+         }
++        self.snapshots = snapshots;
++        self.opening_rows = opening;
+         self.sparse_scalar_columns = sparse;
+         self.property_profile = property_profile;
+     }
+@@ -794,6 +809,15 @@
      }
 
      pub fn collect_projectiles(&mut self, write_output: bool) {
@@ -237,7 +240,7 @@ diff --git a/second_pass/collect_data.rs b/second_pass/collect_data.rs
          let projectile_ids = self.projectiles.iter().copied().collect::<Vec<_>>();
          for projectile_entid in projectile_ids {
              if !write_output {
-@@ -2831,7 +2841,7 @@
+@@ -2831,7 +2855,7 @@
                  vec![], vec![], AHashMap::default(), AHashMap::default(), false, &[], false,
              );
              source_props.prop_infos = props.clone();
@@ -249,242 +252,130 @@ diff --git a/second_pass/collect_data.rs b/second_pass/collect_data.rs
 diff --git a/second_pass/entities.rs b/second_pass/entities.rs
 --- a/second_pass/entities.rs
 +++ b/second_pass/entities.rs
-@@ -10,7 +10,7 @@
- use crate::first_pass::sendtables::get_decoder_from_field;
- use crate::first_pass::sendtables::get_propinfo;
- use crate::first_pass::sendtables::Field;
--use crate::first_pass::sendtables::FieldInfo;
-+use crate::first_pass::sendtables::{FieldInfo, Serializer};
- use crate::second_pass::game_events::GameEventInfo;
- use crate::second_pass::other_netmessages::Class;
- use crate::second_pass::parser_settings::SecondPassParser;
-@@ -20,6 +20,83 @@
- use ahash::AHashMap;
- use csgoproto::CsvcMsgPacketEntities;
- use prost::Message;
-+
-+/// Lexicographically last path at which a needed field of a class can appear. Array/vector
-+/// element indices are i32::MAX ("any element").
-+#[derive(Debug, Clone, Copy)]
-+pub(crate) struct PathBound {
-+    path: [i32; 7],
-+    len: usize,
-+}
-+
-+impl PathBound {
-+    /// Path sorts after the bound (paths within an update are ascending).
-+    #[inline(always)]
-+    fn is_past(&self, p: &FieldPath) -> bool {
-+        let n = p.last as usize + 1;
-+        for k in 0..n.min(self.len) {
-+            let a = p.path[k];
-+            let b = self.path[k];
-+            if a != b {
-+                return a > b;
-+            }
-+        }
-+        n > self.len
-+    }
-+}
-+
-+pub(crate) fn compute_bound(ser: &Serializer, needed: &[u32]) -> Option<PathBound> {
-+    fn walk(f: &Field, path: &mut Vec<i32>, needed: &[u32], best: &mut Option<Vec<i32>>) {
-+        match f {
-+            Field::Value(v) => {
-+                if needed.contains(&v.prop_id) && best.as_ref().map_or(true, |b| *path > *b) {
-+                    *best = Some(path.clone());
-+                }
-+            }
-+            Field::Array(a) => {
-+                path.push(i32::MAX);
-+                walk(&a.field_enum, path, needed, best);
-+                path.pop();
-+            }
-+            Field::Vector(v) => {
-+                path.push(i32::MAX);
-+                walk(&v.field_enum, path, needed, best);
-+                path.pop();
-+            }
-+            Field::Serializer(sf) => walk_ser(&sf.serializer, path, needed, best),
-+            Field::Pointer(pf) => walk_ser(&pf.serializer, path, needed, best),
-+            Field::None => {}
-+        }
-+    }
-+    fn walk_ser(
-+        ser: &Serializer,
-+        path: &mut Vec<i32>,
-+        needed: &[u32],
-+        best: &mut Option<Vec<i32>>,
-+    ) {
-+        for (i, f) in ser.fields.iter().enumerate() {
-+            path.push(i as i32);
-+            walk(f, path, needed, best);
-+            path.pop();
-+        }
-+    }
-+    let mut best = None;
-+    walk_ser(ser, &mut vec![], needed, &mut best);
-+    let best = best?;
-+    if best.len() > 7 {
-+        // Deeper than a field path can be: no bound, decode everything.
-+        return Some(PathBound {
-+            path: [i32::MAX; 7],
-+            len: 7,
-+        });
-+    }
-+    let mut path = [0i32; 7];
-+    path[..best.len()].copy_from_slice(&best);
-+    Some(PathBound {
-+        path,
-+        len: best.len(),
-+    })
-+}
+@@ -32,22 +32,40 @@
+     info: Option<FieldInfo>,
+     decoder: super::decoder::Decoder,
+     skip: bool,
++    refresh_snapshot: bool,
+ }
 
- const NSERIALBITS: u32 = 17;
- const STOP_READING_SYMBOL: u8 = 39;
-@@ -208,6 +285,9 @@
-         };
+ fn field_cache_key(path: &FieldPath) -> Option<u64> {
+-    if path.last > 5 {
++    // One range check covers all six 10-bit components, including the sign bits.
++    // get_propinfo also reads components beyond the field's logical depth.
++    let [a, b, c, d, e, f, _] = path.path;
++    if path.last > 5 || (a | b | c | d | e | f) as u32 >= 1024 {
+         return None;
+     }
+-    let mut key = path.last as u64;
+-    // Preserve every component used by get_propinfo, including components
+-    // beyond last; dynamic vector indices must never alias a cached field.
+-    for &component in &path.path[..6] {
+-        if !(0..1024).contains(&component) {
+-            return None;
+-        }
+-        key = (key << 10) | component as u64;
+-    }
+-    Some(key)
++    Some(((path.last as u64) << 60) | ((a as u64) << 50) | ((b as u64) << 40)
++        | ((c as u64) << 30) | ((d as u64) << 20) | ((e as u64) << 10) | f as u64)
++}
++
++// Borrow entity_data (7) and discard serialized_entities (13) without copying
++// either payload out of the packet buffer. Prost validates all other fields.
++fn packet_entities(mut bytes: &[u8]) -> Result<(i32, u32, &[u8]), prost::DecodeError> {
++    use prost::encoding::{check_wire_type, decode_key, DecodeContext, WireType};
++    let mut msg = CsvcMsgPacketEntities::default();
++    let mut data: &[u8] = &[];
++    while !bytes.is_empty() {
++        let (tag, wire) = decode_key(&mut bytes)?;
++        if matches!(tag, 7 | 13) {
++            check_wire_type(WireType::LengthDelimited, wire)?;
++            let len = prost::decode_length_delimiter(&mut bytes)?;
++            let (value, rest) = bytes.split_at_checked(len)
++                .ok_or_else(|| prost::DecodeError::new("truncated packet entities"))?;
++            if tag == 7 { data = value; }
++            bytes = rest;
++        } else {
++            msg.merge_field(tag, wire, &mut bytes, DecodeContext::default())?;
++        }
++    }
++    Ok((msg.updated_entries(), msg.has_pvs_vis_bits_deprecated(), data))
+ }
 
-         let mut bitreader = Bitreader::new(msg.entity_data());
-+        // Older packets may omit the length table. Decode those with the ordinary reader.
-+        let mut offsets = self.carry_bounds.filter(|_| !msg.serialized_entities().is_empty())
-+            .map(|_| (msg.serialized_entities(), 0usize));
+ #[derive(Debug, Clone)]
+@@ -202,15 +220,12 @@
+         if !self.parse_entities {
+             return Ok(());
+         }
+-        let msg = match CsvcMsgPacketEntities::decode(bytes) {
+-            Err(_) => return Err(DemoParserError::MalformedMessage),
+-            Ok(msg) => msg,
+-        };
+-
+-        let mut bitreader = Bitreader::new(msg.entity_data());
++        let (updated_entries, pvs_bits, data) = packet_entities(bytes)
++            .map_err(|_| DemoParserError::MalformedMessage)?;
++        let mut bitreader = Bitreader::new(data);
          let mut entity_id: i32 = -1;
          let mut events_to_emit = vec![];
-         for _ in 0..msg.updated_entries() {
-@@ -235,10 +315,10 @@
-                     if let Some(entry) = self.entities.get_mut(entity_id as usize) {
-                         *entry = None;
-                     }
-+                    continue;
-                 }
-                 EntityCmd::CreateAndUpdate => {
--                    self.create_new_entity(&mut bitreader, &entity_id, &mut events_to_emit)?;
--                    self.update_entity(&mut bitreader, entity_id, false, &mut events_to_emit, is_fullpacket)?;
-+                    self.create_new_entity(&mut bitreader, &entity_id, &mut events_to_emit, offsets.is_some())?;
+-        for _ in 0..msg.updated_entries() {
++        for _ in 0..updated_entries {
+             entity_id += 1 + (bitreader.read_u_bit_var()? as i32);
+             // Read 2 bits to know which operation should be done to the entity.
+             let cmd = match bitreader.read_nbits(2)? {
+@@ -241,7 +256,7 @@
+                     self.update_entity(&mut bitreader, entity_id, false, &mut events_to_emit, is_fullpacket)?;
                  }
                  EntityCmd::Update => {
-                     if msg.has_pvs_vis_bits_deprecated() != 0 {
-@@ -247,14 +327,107 @@
+-                    if msg.has_pvs_vis_bits_deprecated() != 0 {
++                    if pvs_bits != 0 {
+                         // Most entities pass trough here. Seems like entities that are not updated.
+                         if bitreader.read_nbits(2)? & 0x01 == 1 {
                              continue;
-                         }
-                     }
--                    self.update_entity(&mut bitreader, entity_id, false, &mut events_to_emit, is_fullpacket)?;
--                }
-+                }
-+            }
-+
-+            if let Some((lengths, pos)) = &mut offsets {
-+                let len = crate::first_pass::read_bits::read_varint(lengths, pos)? as usize;
-+                let remaining = bitreader.bits_remaining().ok_or(DemoParserError::MalformedMessage)?;
-+                let end = remaining.checked_sub(len).ok_or(DemoParserError::MalformedMessage)?;
-+                self.update_carry(&mut bitreader, entity_id, Some(end), &mut events_to_emit, is_fullpacket)?;
-+            } else {
-+                self.update_entity(&mut bitreader, entity_id, false, &mut events_to_emit, is_fullpacket)?;
-             }
-         }
-         if !events_to_emit.is_empty() {
-             self.emit_events(events_to_emit)?;
-         }
-         Ok(())
-+    }
-+
-+    // end is the number of bits remaining after this update. Baselines have their own
-+    // buffer, so they can stop without repositioning the enclosing packet reader.
-+    fn update_carry(
-+        &mut self,
-+        br: &mut Bitreader,
-+        id: i32,
-+        end: Option<usize>,
-+        events: &mut Vec<GameEventInfo>,
-+        full: bool,
-+    ) -> Result<(), DemoParserError> {
-+        let entity = self
-+            .entities
-+            .get(id as usize)
-+            .and_then(Option::as_ref)
-+            .ok_or(DemoParserError::EntityNotFound)?;
-+        let bound = self.carry_bounds.expect("bounded carry reader")[entity.cls_id as usize];
-+        if let Some(bound) = bound {
-+            let (last, any) = self.parse_paths_bounded(br, &bound)?;
-+            if let Some(n) = last {
-+                self.decode_entity_update(br, id, n + 1, full, end.is_none(), events)?;
-+            }
-+            if any {
-+                self.gather_extra_info(&id, end.is_none())?;
-+            }
-+        }
-+        if let Some(end) = end {
-+            let skip = br
-+                .bits_remaining()
-+                .and_then(|v| v.checked_sub(end))
-+                .ok_or(DemoParserError::MalformedMessage)?;
-+            if skip > 0 {
-+                if skip <= br.bits_left as usize && skip < 64 {
-+                    br.consume(skip as u32);
-+                } else {
-+                    br.skip_n_bytes(skip / 8)?;
-+                    br.read_nbits((skip % 8) as u32)?;
-+                }
-+            }
-+        }
-+        Ok(())
-+    }
-+    fn parse_paths_bounded(
-+        &mut self,
-+        bitreader: &mut Bitreader,
-+        bound: &PathBound,
-+    ) -> Result<(Option<usize>, bool), DemoParserError> {
-+        let mut fp = generate_fp();
-+        let mut idx = 0;
-+        let mut last_relevant: Option<usize> = None;
-+        let mut past = false;
-+        if self.huffman_lookup_table.len() < (1usize << HUFFMAN_CODE_MAXLEN) {
-+            return Err(DemoParserError::MalformedMessage);
-+        }
-+        loop {
-+            if bitreader.bits_left < HUFFMAN_CODE_MAXLEN {
-+                bitreader.refill();
-+            }
-+            let peeked_bits = bitreader.peek(HUFFMAN_CODE_MAXLEN);
-+            // SAFETY: see parse_paths.
-+            let (symbol, code_len) = unsafe {
-+                *self
-+                    .huffman_lookup_table
-+                    .get_unchecked(peeked_bits as usize)
-+            };
-+            bitreader.consume(code_len as u32);
-+            if symbol == STOP_READING_SYMBOL {
-+                break;
-+            }
-+            do_op(symbol, bitreader, &mut fp)?;
-+            if !past {
-+                if bound.is_past(&fp) {
-+                    if last_relevant.is_none() {
-+                        return Ok((None, true));
-+                    }
-+                    past = true;
-+                } else {
-+                    last_relevant = Some(idx);
-+                }
-+            }
-+            self.write_fp(&mut fp, idx)?;
-+            idx += 1;
-+        }
-+        Ok((last_relevant, idx > 0))
-     }
+@@ -391,9 +406,9 @@
+             None => return Err(DemoParserError::ClassNotFound),
+         };
 
-     pub fn update_entity(
-@@ -538,7 +711,7 @@
++        let cache = &mut self.entity_field_cache[entity.cls_id as usize];
+         for path in self.paths.iter().take(n_updates) {
+             let key = field_cache_key(path);
+-            let cache = &mut self.entity_field_cache[entity.cls_id as usize];
+             let resolved = match key.and_then(|key| cache.get(&key)).copied() {
+                 Some(resolved) => resolved,
+                 None => {
+@@ -402,7 +417,8 @@
+                     let decoder = get_decoder_from_field(field)?;
+                     let skip = self.entity_projection.as_ref().is_some_and(|plan|
+                         info.is_some_and(|info| !plan.keeps(info.prop_id)));
+-                    let resolved = ResolvedEntityField { field, info, decoder, skip };
++                    let refresh_snapshot = info.is_some_and(|fi| fi.should_parse && self.snapshots.watches(fi.prop_id));
++                    let resolved = ResolvedEntityField { field, info, decoder, skip, refresh_snapshot };
+                     if let Some(key) = key {
+                         // Bound memory on demos containing large dynamic arrays.
+                         if cache.len() < 4096 { cache.insert(key, resolved); }
+@@ -410,7 +426,7 @@
+                     resolved
+                 }
+             };
+-            let ResolvedEntityField { field, info: field_info, decoder, skip } = resolved;
++            let ResolvedEntityField { field, info: field_info, decoder, skip, refresh_snapshot } = resolved;
+             if skip {
+                 bitreader.skip_value(&decoder, self.qf_mapper)?;
+                 continue;
+@@ -475,6 +491,7 @@
+                     sparse.record(entity_id, fi.prop_id, &result);
+                 }
+             }
++            if refresh_snapshot { self.snapshots.invalidate(); }
+             SecondPassParser::insert_field(entity, result, field_info, updates_cosmetics);
          }
-         Ok(())
-     }
--    fn create_new_entity(&mut self, bitreader: &mut Bitreader, entity_id: &i32, _events_to_emit: &mut Vec<GameEventInfo>) -> Result<(), DemoParserError> {
-+    fn create_new_entity(&mut self, bitreader: &mut Bitreader, entity_id: &i32, _events_to_emit: &mut Vec<GameEventInfo>, bounded: bool) -> Result<(), DemoParserError> {
-         // Class id width is dynamic: ceil(log2(num_classes + 1)). Hardcoded 8 bits
-         // capped at 256 classes and broke on patches with more (14154+), causing
-         // bitstream desync and cascading EntityNotFound errors. cls_by_id.len()
-@@ -551,7 +724,8 @@
+         Ok(n_updates)
+@@ -548,10 +565,12 @@
+         // Both of these are not used. Don't think they are interesting for the parser
+         let serial = bitreader.read_nbits(NSERIALBITS)?;
+         let _unknown = bitreader.read_varint();
++        self.opening_rows.on_create(*entity_id);
          let entity_type = self.check_entity_type(&cls_id)?;
          self.invalidate_inventory_snapshots();
          match entity_type {
@@ -494,90 +385,247 @@ diff --git a/second_pass/entities.rs b/second_pass/entities.rs
                  self.projectiles.insert(*entity_id);
              }
              EntityType::Rules => self.rules_entity_id = Some(*entity_id),
-@@ -587,7 +761,11 @@
-         if let Some(baseline_bytes) = self.baselines.get(&cls_id) {
-             let b = &baseline_bytes.clone();
-             let mut br = Bitreader::new(&b);
--            self.update_entity(&mut br, *entity_id, true, &mut vec![], false)?;
-+            if bounded {
-+                self.update_carry(&mut br, *entity_id, None, &mut vec![], false)?;
-+            } else {
-+                self.update_entity(&mut br, *entity_id, true, &mut vec![], false)?;
-+            }
-         }
-         Ok(())
-     }
-@@ -925,3 +1103,4 @@
-     }
-     false
- }
+@@ -620,6 +639,27 @@
+     use super::*;
+     use crate::first_pass::sendtables::{Serializer, SerializerField, ValueField, VectorField};
+     use crate::second_pass::decoder::Decoder;
 +
++    #[test]
++    fn borrowed_packet_entities_match_prost_for_duplicates_and_truncation() {
++        let mut bytes = CsvcMsgPacketEntities {
++            updated_entries: Some(3), has_pvs_vis_bits_deprecated: Some(1),
++            entity_data: Some(vec![1, 2, 3].into()), serialized_entities: Some(vec![4; 130].into()),
++            ..Default::default()
++        }.encode_to_vec();
++        bytes.extend_from_slice(&[0x3a, 2, 8, 9]);
++        for len in 0..=bytes.len() {
++            let original = CsvcMsgPacketEntities::decode(&bytes[..len]);
++            let borrowed = packet_entities(&bytes[..len]);
++            assert_eq!(original.is_ok(), borrowed.is_ok());
++            if let Ok(msg) = original {
++                assert_eq!(borrowed.unwrap(), (msg.updated_entries(), msg.has_pvs_vis_bits_deprecated(), msg.entity_data()));
++            }
++        }
++        for malformed in [[0x38, 0], [0x68, 0], [0x7a, 1]] {
++            assert!(packet_entities(&malformed).is_err());
++        }
++    }
+
+     #[test]
+     fn field_cache_keys_distinguish_depth_and_dynamic_indices() {
 diff --git a/second_pass/parser.rs b/second_pass/parser.rs
 --- a/second_pass/parser.rs
 +++ b/second_pass/parser.rs
-@@ -591,6 +591,24 @@
+@@ -49,14 +49,13 @@
+ const OUTER_BUF_DEFAULT_LEN: usize = 400_000;
+ const INNER_BUF_DEFAULT_LEN: usize = 8192 * 15;
+
+-#[inline]
++#[inline(always)]
+ fn commit_usercmd_scalar(
+     entity: &mut Entity,
+     sparse: Option<&mut super::sparse_scalar::SparseScalarColumns>,
+     property_id: u32,
+     value: Variant,
+ ) {
+-    use std::collections::hash_map::Entry;
+     let slot = if property_id == USERCMD_CLIENT_TICK { Some(22) }
+         else { property_id.checked_sub(USERCMD_VIEWANGLE_X).filter(|slot| *slot < 22).map(|slot| slot as usize) };
+     let bits = match &value {
+@@ -73,6 +72,18 @@
+     } else if let Some(slot) = slot {
+         if let Some(cache) = entity.usercmd_scalar_cache.as_mut() { cache[slot] = u64::MAX; }
+     }
++    write_usercmd_scalar(entity, sparse, property_id, value);
++}
++
++// Keep the typed cache check at each call site, but share the map update.
++#[inline(never)]
++fn write_usercmd_scalar(
++    entity: &mut Entity,
++    sparse: Option<&mut super::sparse_scalar::SparseScalarColumns>,
++    property_id: u32,
++    value: Variant,
++) {
++    use std::collections::hash_map::Entry;
+     match entity.props.entry(property_id) {
+         Entry::Occupied(mut entry) => {
+             let unchanged = match (entry.get(), &value) {
+@@ -90,6 +101,31 @@
+             if let Some(sparse) = sparse { sparse.record(entity.entity_id, property_id, &value); }
+             entry.insert(value);
+         }
++    }
++}
++
++#[inline]
++fn commit_buttons(entity: &mut Entity, property_id: u32, mask: u64) {
++    // These three cache slots hold only raw u64 masks. All bits set is
++    // also the invalid cache marker, so always publish that value.
++    let slot = (property_id - USERCMD_VIEWANGLE_X) as usize;
++    let cache = entity.usercmd_scalar_cache.get_or_insert_with(|| Box::new([u64::MAX; 23]));
++    if mask != u64::MAX && cache[slot] == mask { return; }
++    cache[slot] = mask;
++    entity.props.insert(property_id, Variant::U64(mask));
++}
++
++fn commit_subticks(entity: &mut Entity, moves: Vec<UserCmdSubtickMove>, empty: &std::sync::Arc<[UserCmdSubtickMove]>) {
++    if moves.is_empty() {
++        // An explicit empty command must clear a previous value and must
++        // still be distinguishable from a pawn with no command yet.
++        let value = entity.props.entry(USERCMD_SUBTICK_MOVES_BASEID)
++            .or_insert_with(|| Variant::UserCmdSubtickMoves(empty.clone()));
++        if !matches!(value, Variant::UserCmdSubtickMoves(previous) if previous.is_empty()) {
++            *value = Variant::UserCmdSubtickMoves(empty.clone());
++        }
++    } else {
++        entity.props.insert(USERCMD_SUBTICK_MOVES_BASEID, Variant::UserCmdSubtickMoves(into_shared_slice(moves)));
+     }
+ }
+
+@@ -498,6 +534,8 @@
+
+ #[derive(Debug)]
+ pub struct SecondPassOutput {
++    pub(crate) snapshot_rows: Vec<usize>,
++    pub(crate) opening_rows: crate::player_carry::OpeningRows,
+     pub df: AHashMap<u32, PropColumn>,
+     pub game_events: Vec<GameEvent>,
+     pub skins: Vec<EconItem>,
+@@ -591,6 +629,9 @@
              false => {
                  if self.fullpackets_parsed == 0 && started_at != HEADER_ENDS_AT_BYTE {
                      self.parse_full_packet(&bytes, true, buf)?;
-+                    if let Some(carry) = self.segment_carry.take() {
-+                        for (&(id, serial, class), props) in carry {
-+                            let Some(Some(entity)) = self.entities.get_mut(id as usize) else {
-+                                continue;
-+                            };
-+                            if entity.serial != serial || entity.cls_id != class {
-+                                continue;
-+                            }
-+                            for (prop, value) in props {
-+                                if let std::collections::hash_map::Entry::Vacant(entry) = entity.props.entry(*prop) {
-+                                    if let Some(columns) = &mut self.sparse_scalar_columns {
-+                                        columns.record(id, *prop, value);
-+                                    }
-+                                    entry.insert(value.clone());
-+                                }
-+                            }
-+                        }
++                    if self.decode_plan.experimental_player_columns {
++                        self.opening_rows.begin(&self.entities, self.cls_by_id);
 +                    }
                      self.fullpackets_parsed += 1;
                  } else {
                      return Ok(true);
-@@ -685,7 +703,7 @@
-                         let profile_started = self.profile.start();
-                         self.parse_packet_ents(&msg_bytes, is_fullpacket)?;
-                         self.profile.parsed_entities(profile_started);
--                        if !is_fullpacket {
-+                        if !is_fullpacket && !self.collect_segment_end_only {
-                             let profile_started = self.profile.start();
-                             self.collect_entities();
-                             self.profile.collected_entities(profile_started);
+@@ -838,8 +879,7 @@
+                             yaw_delta: subtick.yaw_delta(),
+                         });
+                     }
+-                    let subtick_moves = if subtick_moves.is_empty() { self.empty_usercmd_subticks.clone() } else { into_shared_slice(subtick_moves) };
+-                    ent.props.insert(USERCMD_SUBTICK_MOVES_BASEID, Variant::UserCmdSubtickMoves(subtick_moves));
++                    commit_subticks(ent, subtick_moves, &self.empty_usercmd_subticks);
+                     commit_usercmd_scalar!(self, ent, USERCMD_LEFTMOVE, Variant::F32(base.leftmove()));
+                     commit_usercmd_scalar!(self, ent, USERCMD_FORWARDMOVE, Variant::F32(base.forwardmove()));
+                     commit_usercmd_scalar!(self, ent, USERCMD_UPMOVE, Variant::F32(base.upmove()));
+@@ -854,9 +894,9 @@
+                         commit_usercmd_scalar!(self, ent, USERCMD_VIEWANGLE_Z, Variant::F32(viewangles.z()));
+                     }
+                     if let Some(buttons_pb) = base.buttons_pb {
+-                        ent.props.insert(USERCMD_BUTTONSTATE_1, Variant::U64(buttons_pb.buttonstate1()));
+-                        ent.props.insert(USERCMD_BUTTONSTATE_2, Variant::U64(buttons_pb.buttonstate2()));
+-                        ent.props.insert(USERCMD_BUTTONSTATE_3, Variant::U64(buttons_pb.buttonstate3()));
++                        commit_buttons(ent, USERCMD_BUTTONSTATE_1, buttons_pb.buttonstate1());
++                        commit_buttons(ent, USERCMD_BUTTONSTATE_2, buttons_pb.buttonstate2());
++                        commit_buttons(ent, USERCMD_BUTTONSTATE_3, buttons_pb.buttonstate3());
+                     }
+                     commit_usercmd_scalar!(self, ent,
+                         USERCMD_CONSUMED_SERVER_ANGLE_CHANGES, Variant::U32(base.consumed_server_angle_changes()));
+@@ -912,7 +952,6 @@
+                 pitch_delta: subtick.pitch_delta(),
+                 yaw_delta: subtick.yaw_delta(),
+             }));
+-        let subtick_moves = if subtick_moves.is_empty() { self.empty_usercmd_subticks.clone() } else { into_shared_slice(subtick_moves) };
+
+         let explicit_pawn = base
+             .pawn_entity_handle
+@@ -946,7 +985,7 @@
+         if self.collect_input_history_presence {
+             commit_usercmd_scalar!(self, ent, USERCMD_HAS_INPUT_HISTORY, Variant::Bool(has_input_history));
+         }
+-        ent.props.insert(USERCMD_SUBTICK_MOVES_BASEID, Variant::UserCmdSubtickMoves(subtick_moves));
++        commit_subticks(ent, subtick_moves, &self.empty_usercmd_subticks);
+         commit_usercmd_scalar!(self, ent,
+             USERCMD_ATTACK_START_HISTORY_INDEX_1,
+             Variant::I32(attack1_start_history_index)
+@@ -998,13 +1037,13 @@
+         }
+         if let Some(buttons) = base.buttons_pb {
+             if let Some(value) = buttons.buttonstate1 {
+-                ent.props.insert(USERCMD_BUTTONSTATE_1, Variant::U64(value));
++                commit_buttons(ent, USERCMD_BUTTONSTATE_1, value);
+             }
+             if let Some(value) = buttons.buttonstate2 {
+-                ent.props.insert(USERCMD_BUTTONSTATE_2, Variant::U64(value));
++                commit_buttons(ent, USERCMD_BUTTONSTATE_2, value);
+             }
+             if let Some(value) = buttons.buttonstate3 {
+-                ent.props.insert(USERCMD_BUTTONSTATE_3, Variant::U64(value));
++                commit_buttons(ent, USERCMD_BUTTONSTATE_3, value);
+             }
+         }
+     }
+@@ -1063,6 +1102,7 @@
+                     for i in &item.items {
+                         if let Ok(player) = parse_userinfo(&i.data()) {
+                             if player.steamid != 0 {
++                                self.snapshots.invalidate();
+                                 self.stringtable_players.insert(player.userid, player);
+                             }
+                         }
+@@ -1208,6 +1248,10 @@
+             cls_id: 0, entity_id: 1, serial: 1, props: AHashMap::default(),
+             entity_type: EntityType::Normal, cosmetic_revision: 0, usercmd_scalar_cache: None,
+         };
++        for mask in [u64::MAX, 0, 1 << 63, u64::MAX, 1 << 63] {
++            commit_buttons(&mut entity, USERCMD_BUTTONSTATE_1, mask);
++            assert_eq!(entity.props[&USERCMD_BUTTONSTATE_1], Variant::U64(mask));
++        }
+         for bits in [0_u32, 0x80000000, 0x7fc00001, 0x7fc00002, 0x7fc00002] {
+             commit_usercmd_scalar(&mut entity, None, USERCMD_VIEWANGLE_X, Variant::F32(f32::from_bits(bits)));
+             let Variant::F32(value) = entity.props[&USERCMD_VIEWANGLE_X] else { panic!("wrong scalar type") };
 diff --git a/second_pass/parser_settings.rs b/second_pass/parser_settings.rs
 --- a/second_pass/parser_settings.rs
 +++ b/second_pass/parser_settings.rs
-@@ -84,6 +84,9 @@
+@@ -84,6 +84,8 @@
      pub(crate) dense_column_slots: Vec<usize>,
      pub(crate) shared_string_sources: Vec<Option<SharedStringSource>>,
      pub(crate) sparse_scalar_columns: Option<SparseScalarColumns>,
-+    pub(crate) segment_carry: Option<&'a crate::parse_demo::PlayerCarry>,
-+    pub(crate) carry_bounds: Option<&'a [Option<super::entities::PathBound>]>,
-+    pub(crate) collect_segment_end_only: bool,
++    pub(crate) snapshots: crate::equipment::SnapshotRows,
++    pub(crate) opening_rows: crate::player_carry::OpeningRows,
      pub header: HashMap<String, String>,
      pub skins: Vec<EconItem>,
      pub item_drops: Vec<EconItem>,
-@@ -252,7 +255,7 @@
+@@ -198,6 +200,8 @@
+             }
+         }
+         SecondPassOutput {
++            snapshot_rows: self.snapshots.rows,
++            opening_rows: self.opening_rows,
+             voice_data: self.voice_data,
+             chat_messages: self.chat_messages,
+             convars: self.convars,
+@@ -248,11 +252,18 @@
+         let sparse_scalar_columns = dense_player_columns.as_ref().and_then(|_| {
+             SparseScalarColumns::new(first_pass_output.prop_controller, first_pass_output.cls_by_id)
+         });
+-        let dense_column_slots = make_dense_column_slots(
++        let mut dense_column_slots = make_dense_column_slots(
              first_pass_output.prop_controller.prop_infos.len(),
              |slot| sparse_scalar_columns.as_ref().is_some_and(|sparse| sparse.is_deferred(slot)),
          );
 -        let shared_string_sources = make_shared_string_sources(first_pass_output.prop_controller);
++        // A single output or a tick-filtered query returns the ordinary full-length df.
 +        let shared_string_sources = make_shared_string_sources(first_pass_output.prop_controller, decode_plan.experimental_player_columns);
++        let snapshots = if decode_plan.experimental_player_columns
++            && first_pass_output.fullpacket_offsets.len() > 1 && first_pass_output.wanted_ticks.is_empty()
++        {
++            crate::equipment::SnapshotRows::split(&mut dense_column_slots,
++                &first_pass_output.prop_controller.prop_infos, &shared_string_sources)
++        } else { Default::default() };
          let property_profile = dense_player_columns.as_ref().and_then(|_| {
              let count = first_pass_output.prop_controller.prop_infos.len();
              let deferred = sparse_scalar_columns.as_ref()
-@@ -336,6 +339,9 @@
+@@ -336,6 +347,8 @@
              dense_column_slots,
              shared_string_sources,
              sparse_scalar_columns,
-+            segment_carry: None,
-+            carry_bounds: None,
-+            collect_segment_end_only: false,
++            snapshots,
++            opening_rows: Default::default(),
              game_events: vec![],
              wanted_events: first_pass_output.settings.wanted_events.clone(),
              parse_entities: first_pass_output.settings.parse_ents,
@@ -597,7 +645,20 @@ diff --git a/second_pass/variants.rs b/second_pass/variants.rs
 diff --git a/second_pass/game_events.rs b/second_pass/game_events.rs
 --- a/second_pass/game_events.rs
 +++ b/second_pass/game_events.rs
-@@ -525,6 +525,6 @@
+@@ -422,6 +422,11 @@
+     }
+
+     pub fn find_extra_props_events(&self, entity_id: i32, prefix: &str) -> Vec<EventField> {
++        // The converter reads player columns from the batches. Event identity
++        // fields and purchase snapshots are recorded independently.
++        if self.decode_plan.experimental_player_columns {
++            return Vec::new();
++        }
+         let mut extra_pairs = vec![];
+         for prop_info in &self.prop_controller.prop_infos {
+             // These props are collected in find_non_player_props()
+@@ -524,8 +529,8 @@
+             Err(_e) => return Err(DemoParserError::MalformedMessage),
          };
          if let Some(convars) = &convar.convars {
 -            let mut fields = vec![];
@@ -605,10 +666,198 @@ diff --git a/second_pass/game_events.rs b/second_pass/game_events.rs
 +                let mut fields = vec![];
                  fields.push(EventField {
                      data: Some(Variant::String(var.value().to_owned())),
-@@ -542,5 +542,5 @@
+                     name: "value".to_string(),
+@@ -541,7 +546,7 @@
+                 fields.extend(self.find_non_player_props());
                  let ge = GameEvent {
                      name: "server_cvar".to_string(),
 -                    fields: fields.clone(),
 +                    fields,
                      tick: self.tick,
                  };
+                 self.game_events.push(ge);
+diff --git a/second_pass/sparse_scalar.rs b/second_pass/sparse_scalar.rs
+--- a/second_pass/sparse_scalar.rs
++++ b/second_pass/sparse_scalar.rs
+@@ -335,30 +335,29 @@
+         values
+     }
+
+-    fn expand_cpu_column<T>(&self, column: usize, convert: impl Fn(u32) -> T) -> Option<Vec<Option<T>>> {
++    fn expand_cpu_column<T: Copy>(&self, column: usize, convert: impl Fn(u32) -> T) -> Option<Vec<Option<T>>> {
+         let columns = self.column_count();
+         // Never allocate dense storage for a property absent in every entity.
+         if self.streams.iter().skip(column).step_by(columns).all(Vec::is_empty) {
+             return None;
+         }
+-        let mut cursors = vec![0; self.streams.len() / columns];
++        // Bind each generation to its own remaining updates once per column.
++        // Most samples can reuse the last converted value without a stream lookup.
++        let mut cursors: Vec<_> = self.streams.iter().skip(column).step_by(columns)
++            .map(|stream| (stream.as_slice(), None)).collect();
+         let mut present = false;
+         let values = self.column_generations(column).iter().enumerate().map(|(row, &generation)| {
+             if generation == ABSENT_GENERATION {
+                 return None;
+             }
+-            let generation = generation as usize;
+-            let stream = &self.streams[generation * columns + column];
+-            let cursor = &mut cursors[generation];
+-            while *cursor < stream.len() && stream[*cursor].row <= row as u32 {
+-                *cursor += 1;
+-            }
+-            if *cursor == 0 {
+-                None
+-            } else {
++            let (remaining, current) = &mut cursors[generation as usize];
++            while let Some((update, rest)) = remaining.split_first() {
++                if update.row > row as u32 { break; }
++                *current = Some(convert(update.bits));
++                *remaining = rest;
+                 present = true;
+-                Some(convert(stream[*cursor - 1].bits))
+-            }
++            }
++            *current
+         }).collect();
+         present.then_some(values)
+     }
+diff --git a/first_pass/read_bits.rs b/first_pass/read_bits.rs
+--- a/first_pass/read_bits.rs
++++ b/first_pass/read_bits.rs
+@@ -216,20 +216,20 @@
+         }
+         Ok(())
+     }
++    #[inline]
+     pub fn read_ubit_var_fp(&mut self) -> Result<u32, DemoParserError> {
+-        if self.read_boolean()? {
+-            return Ok(self.read_nbits(2)?);
+-        }
+-        if self.read_boolean()? {
+-            return Ok(self.read_nbits(4)?);
+-        }
+-        if self.read_boolean()? {
+-            return Ok(self.read_nbits(10)?);
+-        }
+-        if self.read_boolean()? {
+-            return Ok(self.read_nbits(17)?);
+-        }
+-        return Ok(self.read_nbits(31)?);
++        // A unary prefix selects the payload width. Four zeroes have no terminator.
++        let zeroes = if self.bits_left >= 4 {
++            let n = self.bits.trailing_zeros().min(4);
++            self.consume((n + 1).min(4));
++            n
++        } else {
++            // A prefix straddling a refill must only consume the actual prefix bits.
++            let mut n = 0;
++            while n < 4 && !self.read_boolean()? { n += 1; }
++            n
++        };
++        self.read_nbits([2, 4, 10, 17, 31][zeroes as usize])
+     }
+     #[inline(always)]
+     pub fn read_bit_coord(&mut self) -> Result<f32, DemoParserError> {
+@@ -309,6 +309,24 @@
+     use super::*;
+
+     #[test]
++    fn field_path_varints_match_bitwise_reads_across_refills() {
++        for offset in 0..64 {
++            for zeroes in 0..=4 {
++                let mut bytes = [0xff; 16];
++                for bit in offset..offset + zeroes {
++                    bytes[bit / 8] &= !(1 << (bit % 8));
++                }
++                let mut reader = Bitreader::new(&bytes);
++                for _ in 0..offset { reader.read_boolean().unwrap(); }
++                let width = [2, 4, 10, 17, 31][zeroes];
++                assert_eq!(reader.read_ubit_var_fp().unwrap(), (1u32 << width) - 1);
++                let consumed = offset + (zeroes + 1).min(4) + width;
++                assert_eq!(reader.bits_remaining(), Some(bytes.len() * 8 - consumed));
++            }
++        }
++    }
++
++    #[test]
+     fn mixed_reads_match_bitwise_reference_across_refills() {
+         let bytes: Vec<u8> = (0..4096).map(|n| ((n * 73 + n / 17) & 255) as u8).collect();
+         let expected = |start: usize, count: usize| -> u32 {
+diff --git a/first_pass/stringtables.rs b/first_pass/stringtables.rs
+--- a/first_pass/stringtables.rs
++++ b/first_pass/stringtables.rs
+@@ -327,6 +327,7 @@
+                 if name == "userinfo" {
+                     if let Ok(player) = parse_userinfo(&value) {
+                         if player.steamid != 0 {
++                            self.snapshots.invalidate();
+                             self.stringtable_players.insert(player.userid, player);
+                         }
+                     }
+diff --git a/second_pass/usercmd_delta.rs b/second_pass/usercmd_delta.rs
+--- a/second_pass/usercmd_delta.rs
++++ b/second_pass/usercmd_delta.rs
+@@ -320,7 +320,9 @@
+             if index >= count { return None; }
+             let length = usize::try_from(read_delta_varint(&mut bytes)?).ok()?;
+             let (message, rest) = bytes.split_at_checked(length)?;
+-            merge_message(&mut M::default(), message)?;
++            if super::usercmd_wire::known_history::<true>(M::SCHEMA, message).is_none() {
++                merge_message(&mut M::default(), message)?;
++            }
+             largest_index = Some(largest_index.map_or(index, |previous: usize| previous.max(index)));
+             bytes = rest;
+         }
+diff --git a/second_pass/usercmd_wire.rs b/second_pass/usercmd_wire.rs
+--- a/second_pass/usercmd_wire.rs
++++ b/second_pass/usercmd_wire.rs
+@@ -76,16 +76,43 @@
+     Ok(())
+ }
+
+-/// Validate full history entries with the generated protobuf decoder without
+-/// building the list. All other fields retain ordinary protobuf merge semantics.
++/// A presence-only query needs the entry count, not the decoded values. Accept
++/// only known scalar fields and their typed children here. The ordinary merger
++/// handles everything else, including groups and any malformed input.
++pub(super) fn known_history<const DELTA: bool>(schema: super::DeltaMessageSchema, mut bytes: &[u8]) -> Option<()> {
++    while !bytes.is_empty() {
++        let key = decode_varint(&mut bytes).ok()?;
++        let field = key >> 3;
++        let wire = (key & 7) as u8;
++        let expected = schema.field_wire_type(field)?;
++        if DELTA && wire == 7 { continue; }
++        if wire != expected { return None; }
++        match wire {
++            0 => { decode_varint(&mut bytes).ok()?; }
++            5 => bytes = bytes.get(4..)?,
++            2 => {
++                let child = delimited(WireType::LengthDelimited, &mut bytes).ok()?;
++                known_history::<DELTA>(schema.child(field)?, child)?;
++            }
++            _ => return None,
++        }
++    }
++    Some(())
++}
++
+ pub(crate) fn merge_with_history_len(mut bytes: &[u8], command: &mut csgoproto::CsgoUserCmdPb) -> Result<usize, DecodeError> {
+     let mut count = 0;
+     while !bytes.is_empty() {
+         let (tag, wire) = decode_key(&mut bytes)?;
+         if tag == 2 {
+-            // merge_repeated uses this same merger/context before appending.
+-            prost::encoding::message::merge(wire, &mut csgoproto::CsgoInputHistoryEntryPb::default(),
+-                &mut bytes, DecodeContext::default())?;
++            let mut remaining = bytes;
++            if delimited(wire, &mut remaining).ok().and_then(|body|
++                known_history::<false>(super::DeltaMessageSchema::InputHistory, body)).is_some() {
++                bytes = remaining;
++            } else {
++                prost::encoding::message::merge(wire, &mut csgoproto::CsgoInputHistoryEntryPb::default(),
++                    &mut bytes, DecodeContext::default())?;
++            }
+             count += 1;
+         } else {
+             command.merge_field(tag, wire, &mut bytes, DecodeContext::default())?;

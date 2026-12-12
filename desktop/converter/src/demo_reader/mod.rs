@@ -954,7 +954,6 @@ mod demoparser_impl {
         // item drops are never exported. Honor opt-ins before decoding, rather
         // than retaining these payloads for the whole demo and discarding them.
         let decode_plan = DecodePlan {
-            experimental_player_columns: options.experimental_fast_parse,
             project_entity_state: true,
             voice_data: options.collect_voice,
             item_drops: false,
@@ -1027,7 +1026,19 @@ mod demoparser_impl {
                             .map_err(|error| io_error(path, error))?,
                     )
                 };
-                return read(mapping.as_deref().unwrap_or_default());
+                let bytes = mapping.as_deref().unwrap_or_default();
+                // On Windows the first access to each mapped page can stall both
+                // sequential readers (frame headers and SHA-256). Touch them in parallel.
+                const PAGE_BYTES: usize = 4096;
+                bytes.par_chunks(PAGE_BYTES).try_for_each(|page| {
+                    if cancelled.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+                    {
+                        return Err(Error::Parser("Cancelled".into()));
+                    }
+                    std::hint::black_box(page[0]);
+                    Ok(())
+                })?;
+                return read(bytes);
             }
         }
         let (bytes, _) = read_demo_input_bytes_with_limit(path, MAX_DECOMPRESSED_DEMO_BYTES)?;
@@ -1244,7 +1255,7 @@ mod demoparser_impl {
 
         let mut batches = output.player_column_batches;
         if batches.is_empty() {
-            batches.push(output.df);
+            batches.push(output.df.into());
         }
         let header = output.header.unwrap_or_default();
         let map = header
@@ -1268,11 +1279,16 @@ mod demoparser_impl {
         let overlay = single_threaded_overlay.as_ref();
         let views: Vec<_> = batches
             .iter()
-            .map(|df| {
+            .map(|batch| {
+                let df = &batch.columns;
                 let columns = ResolvedColumns::new(&output.prop_controller.prop_infos, df, overlay);
                 let source_columns: Vec<_> = source_real_props
                     .iter()
-                    .map(|real| {
+                    .enumerate()
+                    .map(|(id, real)| {
+                        if !crate::model::source_state::is_playback_field(id) {
+                            return None;
+                        }
                         overlay.and_then(|v| v.get_by_real_name(real)).or_else(|| {
                             output
                                 .prop_controller
@@ -1301,7 +1317,8 @@ mod demoparser_impl {
                 row_order.push(((batch, idx), round, tick, steam_id));
             }
         }
-        row_order.sort_by_key(|(_, round, tick, steam_id)| (*round, *tick, *steam_id));
+        // A tick may contain several samples for one player. Preserve packet order on ties.
+        row_order.par_sort_by_key(|(_, round, tick, steam_id)| (*round, *tick, *steam_id));
         drop(sort_timer);
 
         let materialization_timer = ProfileTimer::new("converter.row_materialization");
@@ -1309,6 +1326,7 @@ mod demoparser_impl {
             |cache: &mut ParsedInventoryCache,
              ((batch, idx), round, tick, steam_id): ((usize, usize), u32, i32, u64)| {
                 let (columns, _, text) = &views[batch];
+                let snap = batches[batch].snapshot_row(idx);
                 let team_num = get_u32(columns.team_num, idx).unwrap_or_default() as u8;
                 let explicit_flags = get_u32(columns.entity_flags, idx);
                 let (subtick_moves, subtick_button_truncated) =
@@ -1319,13 +1337,13 @@ mod demoparser_impl {
                 let (clan_tag, clan_id) = if source_clan_hidden_at(&clan_visibility, tick) {
                     (Some(Arc::clone(&empty_clan)), Some(0))
                 } else {
-                    (text.clan_tag.get(idx), get_u32(columns.clan_id, idx))
+                    (text.clan_tag.get(snap), get_u32(columns.clan_id, idx))
                 };
                 ParsedPlayerTick {
                     source_state_index: None,
                     tick,
                     steam_id,
-                    name: text.name.get(idx).unwrap_or_default(),
+                    name: text.name.get(snap).unwrap_or_default(),
                     team_num,
                     is_alive: get_bool(columns.is_alive, idx).unwrap_or(false),
                     round,
@@ -1393,14 +1411,14 @@ mod demoparser_impl {
                     item_def_idx: get_i32(columns.item_def_idx, idx)
                         .or_else(|| get_u32(columns.item_def_idx, idx).map(|v| v as i32))
                         .unwrap_or(-1),
-                    inventory_as_ids: get_u32_vec(columns.inventory_as_ids, idx)
+                    inventory_as_ids: get_u32_vec(columns.inventory_as_ids, snap)
                         .unwrap_or_default()
                         .into_iter()
                         .map(|v| v as i32)
                         .collect(),
                     inventory_weapon_cosmetics: read_inventory_weapon_cosmetics(
                         columns.inventory_weapon_cosmetics,
-                        idx,
+                        snap,
                         cache,
                     )
                     .unwrap_or_default(),
@@ -1409,10 +1427,10 @@ mod demoparser_impl {
                     agent_item_def_index: get_u32(columns.agent_item_def_index, idx)
                         .filter(|value| *value != 0),
                     agent_skin: text.agent_skin.get(idx),
-                    active_weapon_paint_kit: get_u32(columns.active_weapon_paint_kit, idx),
-                    active_weapon_paint_seed: get_u32(columns.active_weapon_paint_seed, idx),
-                    active_weapon_paint_wear: get_f32(columns.active_weapon_paint_wear, idx),
-                    active_weapon_original_owner_steam_id: text.original_owner.get(idx),
+                    active_weapon_paint_kit: get_u32(columns.active_weapon_paint_kit, snap),
+                    active_weapon_paint_seed: get_u32(columns.active_weapon_paint_seed, snap),
+                    active_weapon_paint_wear: get_f32(columns.active_weapon_paint_wear, snap),
+                    active_weapon_original_owner_steam_id: text.original_owner.get(snap),
                     active_weapon_item_account_id: get_u32(
                         columns.active_weapon_item_account_id,
                         idx,
@@ -1423,14 +1441,14 @@ mod demoparser_impl {
                         get_u32(columns.active_weapon_item_id_low, idx),
                     )
                     .filter(|value| *value != 0),
-                    active_weapon_custom_name: text.active_weapon_custom_name.get(idx),
-                    active_weapon_stickers: read_weapon_stickers(columns.weapon_stickers, idx)
+                    active_weapon_custom_name: text.active_weapon_custom_name.get(snap),
+                    active_weapon_stickers: read_weapon_stickers(columns.weapon_stickers, snap)
                         .unwrap_or_default(),
                     glove_item_def_index: get_i32(columns.glove_item_def_index, idx),
-                    glove_paint_kit: get_u32(columns.glove_paint_kit, idx),
-                    glove_paint_seed: get_u32(columns.glove_paint_seed, idx),
-                    glove_paint_wear: get_f32(columns.glove_paint_wear, idx),
-                    crosshair_code: text.crosshair_code.get(idx),
+                    glove_paint_kit: get_u32(columns.glove_paint_kit, snap),
+                    glove_paint_seed: get_u32(columns.glove_paint_seed, snap),
+                    glove_paint_wear: get_f32(columns.glove_paint_wear, snap),
+                    crosshair_code: text.crosshair_code.get(snap),
                     viewmodel_left_handed: get_bool(columns.viewmodel_left_handed, idx),
                     viewmodel_fov: get_f32(columns.viewmodel_fov, idx),
                     viewmodel_offset_x: get_f32(columns.viewmodel_offset_x, idx),
@@ -1464,12 +1482,12 @@ mod demoparser_impl {
                     desires_duck: get_bool(columns.desires_duck, idx),
                     subtick_moves,
                     subtick_button_truncated,
-                    player_user_id: get_i32(columns.player_user_id, idx),
+                    player_user_id: get_i32(columns.player_user_id, snap),
                     player_entity_id: get_i32(columns.player_entity_id, idx),
-                    player_color: text.player_color.get(idx),
+                    player_color: text.player_color.get(snap),
                     team_rounds_total: get_u32(columns.team_rounds_total, idx),
-                    team_name: text.team_name.get(idx),
-                    team_clan_name: text.team_clan_name.get(idx),
+                    team_name: text.team_name.get(snap),
+                    team_clan_name: text.team_clan_name.get(snap),
                     clan_tag,
                     clan_id,
                 }
@@ -1478,61 +1496,52 @@ mod demoparser_impl {
         // the large output table. Materialize only their endpoints twice.
         let row_keys = row_order
             .iter()
-            .map(|(_, round, tick, steam_id)| (*round, *tick, *steam_id))
-            .collect::<Vec<_>>();
+            .map(|(_, round, tick, steam_id)| (*round, *tick, *steam_id));
         let mut boundary_cache = ParsedInventoryCache::default();
-        let additions = plan_short_global_tick_gaps(&row_keys, |index| {
+        let additions = plan_short_global_tick_gaps(row_keys.clone(), |index| {
             materialize_row(&mut boundary_cache, row_order[index])
         });
-        let materialize_original = |cache: &mut ParsedInventoryCache, (index, input)| {
-            let mut row = materialize_row(cache, input);
+        let materialize_original = |cache: &mut ParsedInventoryCache, index: usize| {
+            let mut row = materialize_row(cache, row_order[index]);
             row.source_state_index = NonZeroUsize::new(index + 1);
             row
         };
         let (mut rows, source_chunks) = rayon::join(
             || {
                 if additions.is_empty() {
-                    row_order
-                        .par_iter()
-                        .copied()
-                        .enumerate()
+                    (0..row_order.len())
+                        .into_par_iter()
                         .with_min_len(4096)
                         .map_init(ParsedInventoryCache::default, materialize_original)
                         .collect::<Vec<_>>()
                 } else {
-                    merge_player_row_inputs(
-                        row_order.iter().copied().enumerate(),
-                        &row_keys,
-                        additions,
-                    )
-                    .into_par_iter()
-                    .with_min_len(4096)
-                    .map_init(ParsedInventoryCache::default, |cache, input| match input {
-                        PlayerRowInput::Original(input) => materialize_original(cache, input),
-                        PlayerRowInput::Repaired(row) => *row,
-                    })
-                    .collect::<Vec<_>>()
+                    merge_player_row_inputs(row_keys, additions)
+                        .into_par_iter()
+                        .with_min_len(4096)
+                        .map_init(ParsedInventoryCache::default, |cache, input| match input {
+                            PlayerRowInput::Original(input) => materialize_original(cache, input),
+                            PlayerRowInput::Repaired(row) => *row,
+                        })
+                        .collect::<Vec<_>>()
                 }
             },
             || {
                 row_order
                     .par_chunks(SOURCE_STATE_CHUNK_ROWS)
                     .map(|chunk| {
-                        SourceStateChunk::encode(chunk.iter().map(
-                            |&((batch, idx), _, _, steam_id)| {
-                                (steam_id, read_source_state(&views[batch].1, idx))
-                            },
-                        ))
+                        SourceStateChunk::encode_with(
+                            chunk.iter().map(|&(pos, _, _, steam_id)| (steam_id, pos)),
+                            |&(batch, idx), id| read_source_field(views[batch].1[id], idx, id),
+                        )
                     })
-                    .collect()
+                    .collect::<Vec<_>>()
             },
         );
         drop(row_order);
-        drop(row_keys);
 
         drop(materialization_timer);
         let _remaining_timer = ProfileTimer::new("converter.remaining");
-        if let Some(row) = rows.iter().find(|row| {
+        if let Some(row) = rows.par_iter().find_first(|row| {
             row.is_alive
                 && (!row.velocity[2].is_finite()
                     || row.entity_flags == u32::MAX
@@ -1545,21 +1554,6 @@ mod demoparser_impl {
         }
         drop(views);
         let tick_rate = read_server_tick_rate(&header)?;
-        // These columns no longer contribute to the rows. Reclaim them while
-        // independent row repair runs, then join before continuing.
-        rayon::join(
-            || {
-                let _timer = ProfileTimer::new("converter.column_drop");
-                batches.into_par_iter().for_each(drop);
-                drop(single_threaded_overlay);
-                drop(boundary_cache);
-            },
-            || {
-                let _timer = ProfileTimer::new("converter.velocity");
-                derive_observed_horizontal_velocities(&mut rows, tick_rate);
-            },
-        );
-        let events_timer = ProfileTimer::new("converter.events_and_projectiles");
         let mut round_freeze_end_ticks = output
             .game_events
             .iter()
@@ -1576,32 +1570,36 @@ mod demoparser_impl {
             .collect::<Vec<_>>();
         round_end_ticks.sort_unstable();
         round_end_ticks.dedup();
-        // Rows are sorted by round counter, then tick. Two attempts at the
-        // same round can be neighbors here despite a backup restore between them.
         let starts = event_ticks(&output.game_events, "round_start");
-        let mut offset = 0;
-        for index in 1..rows.len() {
-            let prev = &rows[index - 1];
-            let next = &rows[index];
-            if prev.round == next.round
-                && next.tick > prev.tick.saturating_add(1)
-                && starts.contains(&next.tick)
-                && round_end_ticks.partition_point(|tick| *tick <= prev.tick)
-                    < round_end_ticks.partition_point(|tick| *tick <= next.tick)
-            {
-                repair_round_phase_after_events(
-                    &mut rows[offset..index],
-                    &round_freeze_end_ticks,
-                    &round_end_ticks,
-                );
-                offset = index;
-            }
-        }
-        repair_round_phase_after_events(
-            &mut rows[offset..],
-            &round_freeze_end_ticks,
-            &round_end_ticks,
+        // The rows are sorted by round, and velocity never crosses a round boundary.
+        rayon::join(
+            || {
+                let _timer = ProfileTimer::new("converter.column_drop");
+                batches.into_par_iter().for_each(drop);
+                drop(single_threaded_overlay);
+                drop(boundary_cache);
+            },
+            || {
+                let _timer = ProfileTimer::new("converter.round_repair");
+                split_rounds(&mut rows).into_par_iter().for_each(|round| {
+                    derive_observed_horizontal_velocities(round, tick_rate);
+                    // A backup restore may put two attempts at the same round side by side.
+                    for attempt in round.chunk_by_mut(|prev, next| {
+                        next.tick <= prev.tick.saturating_add(1)
+                            || !starts.contains(&next.tick)
+                            || round_end_ticks.partition_point(|t| *t <= prev.tick)
+                                == round_end_ticks.partition_point(|t| *t <= next.tick)
+                    }) {
+                        repair_round_phase_after_events(
+                            attempt,
+                            &round_freeze_end_ticks,
+                            &round_end_ticks,
+                        );
+                    }
+                });
+            },
         );
+        let events_timer = ProfileTimer::new("converter.events_and_projectiles");
         let mut bomb_beginplant_ticks = event_ticks(&output.game_events, "bomb_beginplant");
         let mut bomb_planted_ticks = event_ticks(&output.game_events, "bomb_planted");
         bomb_beginplant_ticks.sort_unstable();
@@ -1645,9 +1643,11 @@ mod demoparser_impl {
             }
             voice_frames.sort_by_key(|frame| (frame.xuid, frame.tick));
         }
+        // Chunks index every sampled player. Interpolation only adds rows for
+        // existing players, so a default avatar needs no scan of the full table.
         let avatar_overrides = parse_avatar_overrides(
             output.server_avatar_overrides,
-            rows.iter().map(|row| row.steam_id),
+            source_chunks.iter().flat_map(SourceStateChunk::player_ids),
         );
         let econ_items = if options.collect_cosmetics {
             parse_econ_items(output.skins)
@@ -2388,15 +2388,11 @@ mod demoparser_impl {
     /// Interpolate complete GOTV snapshot gaps up to 125 ms at 64 tick.
     /// Leave per-player gaps, lifecycle changes, and longer gaps to validation.
     fn plan_short_global_tick_gaps(
-        keys: &[(u32, i32, u64)],
+        keys: impl Iterator<Item = (u32, i32, u64)> + Clone,
         mut row_at: impl FnMut(usize) -> ParsedPlayerTick,
     ) -> Vec<ParsedPlayerTick> {
-        if keys.len() < 2 {
-            return Vec::new();
-        }
-
         let mut global_ticks = Vec::new();
-        for &(_, tick, _) in keys {
+        for (_, tick, _) in keys.clone() {
             if global_ticks.last() != Some(&tick) {
                 global_ticks.push(tick);
             }
@@ -2424,7 +2420,7 @@ mod demoparser_impl {
             .collect::<BTreeSet<_>>();
         let mut row_index = BTreeMap::new();
         let mut ambiguous = BTreeSet::new();
-        for (index, &(_, tick, steam_id)) in keys.iter().enumerate() {
+        for (index, (_, tick, steam_id)) in keys.enumerate() {
             if steam_id == 0 || !boundary_ticks.contains(&tick) {
                 continue;
             }
@@ -2461,26 +2457,25 @@ mod demoparser_impl {
         additions
     }
 
-    enum PlayerRowInput<T> {
-        Original(T),
+    enum PlayerRowInput {
+        Original(usize),
         Repaired(Box<ParsedPlayerTick>),
     }
 
     // Merge compact materialization inputs, not multi-gigabyte player rows.
     // Original inputs must already be stably sorted by (round, tick, SteamID).
-    fn merge_player_row_inputs<T>(
-        inputs: impl IntoIterator<Item = T>,
-        keys: &[(u32, i32, u64)],
+    fn merge_player_row_inputs(
+        keys: impl ExactSizeIterator<Item = (u32, i32, u64)>,
         mut additions: Vec<ParsedPlayerTick>,
-    ) -> Vec<PlayerRowInput<T>> {
+    ) -> Vec<PlayerRowInput> {
         additions.sort_by_key(|row| (row.round, row.tick, row.steam_id));
         let mut merged = Vec::with_capacity(keys.len() + additions.len());
-        let mut existing = inputs.into_iter().zip(keys).peekable();
+        let mut existing = keys.enumerate().peekable();
         for addition in additions {
             let key = (addition.round, addition.tick, addition.steam_id);
             while existing
                 .peek()
-                .is_some_and(|(_, original_key)| **original_key <= key)
+                .is_some_and(|(_, original_key)| *original_key <= key)
             {
                 merged.push(PlayerRowInput::Original(existing.next().unwrap().0));
             }
@@ -2496,13 +2491,26 @@ mod demoparser_impl {
             .iter()
             .map(|row| (row.round, row.tick, row.steam_id))
             .collect::<Vec<_>>();
-        let additions = plan_short_global_tick_gaps(&keys, |index| rows[index].clone());
+        let additions = plan_short_global_tick_gaps(keys.into_iter(), |index| rows[index].clone());
         let repaired = additions.len();
         if repaired > 0 {
             rows.extend(additions);
             rows.sort_by_key(|row| (row.round, row.tick, row.steam_id));
         }
         repaired
+    }
+
+    // Rows are sorted by (round, tick, SteamID). Seek each boundary without
+    // reading every large player record again just to divide the work.
+    fn split_rounds(mut rows: &mut [ParsedPlayerTick]) -> Vec<&mut [ParsedPlayerTick]> {
+        let mut rounds = Vec::new();
+        while let Some(first) = rows.first() {
+            let end = rows.partition_point(|row| row.round == first.round);
+            let (round, rest) = rows.split_at_mut(end);
+            rounds.push(round);
+            rows = rest;
+        }
+        rounds
     }
 
     /// CS2 demos do not expose the pawn's full velocity vector. Derive only
@@ -2646,10 +2654,7 @@ mod demoparser_impl {
         let mut start = 0;
         while start < rows.len() {
             let round = rows[start].round;
-            let mut end = start + 1;
-            while end < rows.len() && rows[end].round == round {
-                end += 1;
-            }
+            let end = start + rows[start..].partition_point(|row| row.round == round);
 
             let phase = {
                 let round_rows = &rows[start..end];
@@ -2660,43 +2665,40 @@ mod demoparser_impl {
                     freeze_end_ticks.partition_point(|tick| *tick <= max_tick);
                 let candidates = &freeze_end_ticks[first_candidate..after_last_candidate];
 
-                let scored_candidates = candidates
-                    .iter()
-                    .copied()
-                    .map(|freeze_end| {
-                        let round_end = round_end_after(round_end_ticks, freeze_end, max_tick);
-                        let score = round_phase_candidate_score(
-                            round_rows, max_tick, freeze_end, round_end,
-                        );
-                        (freeze_end, round_end, score)
-                    })
-                    .collect::<Vec<_>>();
-                if is_pistol_round_number(round) {
-                    scored_candidates
+                // Only competing freeze ends need a live-player census.
+                let bounds = |&freeze_end: &i32| {
+                    (
+                        freeze_end,
+                        round_end_after(round_end_ticks, freeze_end, max_tick),
+                    )
+                };
+                let score = |(freeze_end, round_end)| {
+                    round_phase_candidate_score(round_rows, max_tick, freeze_end, round_end)
+                };
+                match candidates {
+                    [] => None,
+                    [only] => Some(bounds(only)),
+                    _ if is_pistol_round_number(round) => candidates
                         .iter()
                         .rev()
-                        .find(|(_, _, score)| score.0 > 0 && score.1 > 0)
-                        .copied()
-                        .or_else(|| scored_candidates.last().copied())
-                } else {
-                    scored_candidates
-                        .into_iter()
-                        .max_by_key(|(freeze_end, _round_end, score)| (*score, *freeze_end))
+                        .map(bounds)
+                        .find(|&phase| {
+                            let (players, live_rows) = score(phase);
+                            players > 0 && live_rows > 0
+                        })
+                        .or_else(|| candidates.last().map(bounds)),
+                    _ => candidates
+                        .iter()
+                        .map(bounds)
+                        .max_by_key(|&phase| (score(phase), phase.0)),
                 }
             };
 
-            if let Some((freeze_end, round_end, _score)) = phase {
-                for row in &mut rows[start..end] {
-                    if row.tick >= freeze_end {
-                        row.is_freeze_period = false;
-                    }
-                    if row.tick >= freeze_end
-                        && round_end.map_or(true, |round_end| row.tick < round_end)
-                    {
-                        row.round_in_progress = true;
-                    } else if round_end.is_some_and(|round_end| row.tick >= round_end) {
-                        row.round_in_progress = false;
-                    }
+            if let Some((freeze_end, round_end)) = phase {
+                let live = start + rows[start..end].partition_point(|row| row.tick < freeze_end);
+                for row in &mut rows[live..end] {
+                    row.is_freeze_period = false;
+                    row.round_in_progress = round_end.map_or(true, |stop| row.tick < stop);
                 }
             }
             start = end;
@@ -2762,37 +2764,23 @@ mod demoparser_impl {
         })
     }
 
-    fn read_source_state(
-        columns: &[Option<&PropColumn>],
-        idx: usize,
-    ) -> crate::model::source_state::SourceState {
-        use crate::model::source_state::{SourceKind, SourceState, SOURCE_FIELDS};
-        let mut state = SourceState::default();
-        for (id, field) in SOURCE_FIELDS.iter().enumerate() {
-            if !crate::model::source_state::is_playback_field(id) {
-                continue;
-            }
-            let column = columns[id];
-            let value = if let Some(component) = field.component {
-                get_vec3(column, idx)
-                    .map(|v| v[component])
-                    .filter(|v| v.is_finite())
-                    .map(f32::to_bits)
-            } else {
-                match field.kind {
-                    SourceKind::F32 => get_f32(column, idx)
-                        .filter(|v| v.is_finite())
-                        .map(f32::to_bits),
-                    SourceKind::I32 => get_i32(column, idx).map(|v| v as u32),
-                    SourceKind::U32 => get_u32(column, idx),
-                    SourceKind::Bool => get_bool(column, idx).map(u32::from),
-                }
-            };
-            if let Some(bits) = value {
-                state.set(id, bits);
-            }
+    fn read_source_field(column: Option<&PropColumn>, idx: usize, id: usize) -> Option<u32> {
+        use crate::model::source_state::{SourceKind, SOURCE_FIELDS};
+        let field = &SOURCE_FIELDS[id];
+        if let Some(component) = field.component {
+            return get_vec3(column, idx)
+                .map(|v| v[component])
+                .filter(|v| v.is_finite())
+                .map(f32::to_bits);
         }
-        state
+        match field.kind {
+            SourceKind::F32 => get_f32(column, idx)
+                .filter(|v| v.is_finite())
+                .map(f32::to_bits),
+            SourceKind::I32 => get_i32(column, idx).map(|v| v as u32),
+            SourceKind::U32 => get_u32(column, idx),
+            SourceKind::Bool => get_bool(column, idx).map(u32::from),
+        }
     }
 
     fn get_f32(column: Option<&PropColumn>, idx: usize) -> Option<f32> {
@@ -3868,8 +3856,9 @@ mod demoparser_impl {
                 .iter()
                 .map(|row| (row.round, row.tick, row.steam_id))
                 .collect::<Vec<_>>();
-            let additions = plan_short_global_tick_gaps(&keys, |index| original[index].clone());
-            let actual = merge_player_row_inputs(0..original.len(), &keys, additions)
+            let additions =
+                plan_short_global_tick_gaps(keys.iter().copied(), |index| original[index].clone());
+            let actual = merge_player_row_inputs(keys.into_iter(), additions)
                 .into_iter()
                 .map(|input| match input {
                     PlayerRowInput::Original(index) => original[index].clone(),
