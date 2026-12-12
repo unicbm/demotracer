@@ -10,6 +10,10 @@ the Worker rejects unknown fields.
 | `/v1/aggregate` | On; one result after analysis/conversion | Hourly counters, no individual events or identifiers |
 | `/v1/presence` | Opt-in; heartbeat every five minutes | Short active leases and UTC-day identifiers |
 
+The desktop app sends one request at a time. It queues up to 2,048 task results
+in memory and drops new results when full. A pending heartbeat goes first.
+Disabling either channel clears its queue. A request already in progress may finish.
+
 Presence seen within ten minutes counts as approximately online; distinct daily
 identifiers estimate UTC-day activity. The client derives them from a local
 random seed and never sends that seed. Reports are directional product metrics,
