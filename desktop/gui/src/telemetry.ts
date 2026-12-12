@@ -101,8 +101,9 @@ export function storedPresenceTelemetryConsent(
 }
 
 export function telemetryDemoSource(source?: DemoSource | null): TelemetryDemoSource {
-  if (!source?.name.trim()) return "unknown";
-  return SOURCE_CATEGORIES[source.name.trim().toLocaleLowerCase()] ?? "other";
+  const name = source?.name.trim().toLowerCase();
+  if (!name) return "unknown";
+  return Object.hasOwn(SOURCE_CATEGORIES, name) ? SOURCE_CATEGORIES[name] : "other";
 }
 
 export function telemetryRoundsBucket(rounds?: number | null): TelemetryRoundsBucket {

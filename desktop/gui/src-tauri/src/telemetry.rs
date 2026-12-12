@@ -7,10 +7,11 @@
 use crate::http_client;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::VecDeque;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager, State};
 use uuid::Uuid;
@@ -20,22 +21,22 @@ const PRESENCE_ENDPOINT: &str = "https://telemetry.detr.site/v1/presence";
 const TELEMETRY_SEED_FILE: &str = "telemetry-seed-v1";
 const MAX_RESPONSE_BYTES: usize = 4 * 1024;
 const TIMEOUT_MS: i32 = 5_000;
+// One analysis and one conversion per demo in a full batch. Never spool to disk.
+const MAX_PENDING_RESULTS: usize = 2 * crate::batch::MAX_BATCH_ITEMS;
 
-pub(crate) struct TelemetryState {
-    aggregate_enabled: AtomicBool,
-    presence_enabled: AtomicBool,
+#[derive(Default)]
+pub(crate) struct TelemetryState(Mutex<Outbox>);
+
+#[derive(Default)]
+struct Outbox {
+    aggregate_enabled: bool,
+    presence_dir: Option<PathBuf>,
+    results: VecDeque<Vec<u8>>,
+    pending_ping: Option<String>,
+    sending: bool,
 }
 
-impl Default for TelemetryState {
-    fn default() -> Self {
-        Self {
-            aggregate_enabled: AtomicBool::new(false),
-            presence_enabled: AtomicBool::new(false),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct TelemetryEventRequest {
     playback_version: Option<String>,
@@ -49,16 +50,16 @@ pub(crate) struct TelemetryEventRequest {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AggregateTelemetryPayload {
+struct AggregateTelemetryPayload<'a> {
     schema_version: u8,
     app_version: &'static str,
-    playback_version: String,
-    kind: String,
-    outcome: String,
-    demo_source: String,
-    error_code: String,
-    rounds_bucket: String,
-    duration_bucket: String,
+    playback_version: &'a str,
+    kind: &'a str,
+    outcome: &'a str,
+    demo_source: &'a str,
+    error_code: &'static str,
+    rounds_bucket: &'a str,
+    duration_bucket: &'a str,
 }
 
 #[derive(Debug, Serialize)]
@@ -76,19 +77,13 @@ pub(crate) fn configure_telemetry(
     aggregate_enabled: bool,
     presence_enabled: bool,
     state: State<'_, TelemetryState>,
-) {
+) -> bool {
+    let dir = app.path().app_local_data_dir().ok();
     state
-        .aggregate_enabled
-        .store(aggregate_enabled, Ordering::Release);
-    state
-        .presence_enabled
-        .store(presence_enabled, Ordering::Release);
-
-    if !presence_enabled {
-        if let Ok(local_data) = app.path().app_local_data_dir() {
-            let _ = fs::remove_file(local_data.join(TELEMETRY_SEED_FILE));
-        }
-    }
+        .0
+        .lock()
+        .expect("telemetry outbox poisoned")
+        .configure(aggregate_enabled, presence_enabled, dir)
 }
 
 #[tauri::command]
@@ -97,104 +92,126 @@ pub(crate) fn submit_telemetry(
     state: State<'_, TelemetryState>,
     event: TelemetryEventRequest,
 ) -> Result<(), String> {
-    let is_presence = event.kind == "session";
-    let enabled = if is_presence {
-        state.presence_enabled.load(Ordering::Acquire)
-    } else {
-        state.aggregate_enabled.load(Ordering::Acquire)
-    };
-    if !enabled {
-        return Ok(());
+    let start_sender = state
+        .0
+        .lock()
+        .expect("telemetry outbox poisoned")
+        .enqueue(event)?;
+    if start_sender {
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app.state::<TelemetryState>();
+            loop {
+                let request = state
+                    .0
+                    .lock()
+                    .expect("telemetry outbox poisoned")
+                    .next_request();
+                let Some((endpoint, body)) = request else {
+                    break;
+                };
+                let _ =
+                    http_client::post_json_https(endpoint, &body, MAX_RESPONSE_BYTES, TIMEOUT_MS);
+            }
+        });
     }
-
-    let event = normalize_event(event)?;
-    let local_data = if is_presence {
-        Some(
-            app.path()
-                .app_local_data_dir()
-                .map_err(|_| "telemetry local data directory is unavailable".to_string())?,
-        )
-    } else {
-        None
-    };
-    tauri::async_runtime::spawn_blocking(move || {
-        let (endpoint, body) = if is_presence {
-            let Some(payload) = local_data
-                .as_deref()
-                .and_then(|local_data| build_presence_payload(local_data, event))
-            else {
-                return;
-            };
-            let Ok(body) = serde_json::to_vec(&payload) else {
-                return;
-            };
-            (PRESENCE_ENDPOINT, body)
-        } else {
-            let payload = build_aggregate_payload(event);
-            let Ok(body) = serde_json::to_vec(&payload) else {
-                return;
-            };
-            (AGGREGATE_ENDPOINT, body)
-        };
-        let _ = http_client::post_json_https(endpoint, &body, MAX_RESPONSE_BYTES, TIMEOUT_MS);
-    });
     Ok(())
 }
 
-fn normalize_event(mut event: TelemetryEventRequest) -> Result<TelemetryEventRequest, String> {
-    if !matches!(event.kind.as_str(), "session" | "analysis" | "conversion") {
-        return Err("unsupported telemetry event kind".to_string());
-    }
-    if !matches!(event.outcome.as_str(), "ping" | "success" | "failure") {
-        return Err("unsupported telemetry outcome".to_string());
+impl Outbox {
+    fn configure(
+        &mut self,
+        aggregate_enabled: bool,
+        presence_enabled: bool,
+        dir: Option<PathBuf>,
+    ) -> bool {
+        self.aggregate_enabled = aggregate_enabled;
+        if !aggregate_enabled {
+            self.results.clear();
+        }
+        let previously_enabled = self.presence_dir.is_some();
+        if presence_enabled {
+            self.presence_dir = dir;
+        } else {
+            self.pending_ping = None;
+            if let Some(dir) = self.presence_dir.take().or(dir) {
+                if let Err(error) = fs::remove_file(dir.join(TELEMETRY_SEED_FILE)) {
+                    if error.kind() != std::io::ErrorKind::NotFound {
+                        log::warn!("Could not remove local telemetry seed: {:?}", error.kind());
+                    }
+                }
+            }
+        }
+        self.presence_dir.is_some() && !previously_enabled
     }
 
-    if event.kind == "session" {
-        if event.outcome != "ping" {
-            return Err("session telemetry must be a ping".to_string());
-        }
-        event.error_code = Some("-".to_string());
-        event.demo_source = Some("unknown".to_string());
-        event.rounds_bucket = Some("unknown".to_string());
-        event.duration_bucket = Some("unknown".to_string());
-    } else {
-        if event.outcome == "ping" {
-            return Err("task telemetry cannot be a ping".to_string());
-        }
-        event.error_code = Some(if event.outcome == "success" {
-            "-".to_string()
+    // Only the idle-to-busy transition starts a blocking task.
+    fn enqueue(&mut self, event: TelemetryEventRequest) -> Result<bool, String> {
+        if event.kind == "session" {
+            if self.presence_dir.is_none() {
+                return Ok(false);
+            }
+            if event.outcome != "ping" {
+                return Err("session telemetry must be a ping".to_string());
+            }
+            self.pending_ping = Some(bounded_version(event.playback_version.as_deref()).to_owned());
         } else {
-            categorized_error_code(event.error_code.as_deref()).to_string()
-        });
-        event.demo_source = Some(bounded_demo_source(event.demo_source.as_deref()).to_string());
-        event.rounds_bucket =
-            Some(bounded_rounds_bucket(event.rounds_bucket.as_deref()).to_string());
-        event.duration_bucket =
-            Some(bounded_duration_bucket(event.duration_bucket.as_deref()).to_string());
+            if !self.aggregate_enabled || self.results.len() >= MAX_PENDING_RESULTS {
+                return Ok(false);
+            }
+            let payload = build_aggregate_payload(&event)?;
+            self.results
+                .push_back(serde_json::to_vec(&payload).expect("serialize aggregate"));
+        }
+        let start_sender = !self.sending;
+        self.sending = true;
+        Ok(start_sender)
     }
-    event.playback_version = Some(bounded_version(event.playback_version.as_deref()));
-    Ok(event)
+
+    fn next_request(&mut self) -> Option<(&'static str, Vec<u8>)> {
+        // Seed creation and opt-out share the lock. HTTPS never holds it.
+        if let (Some(dir), Some(version)) = (&self.presence_dir, self.pending_ping.take()) {
+            if let Some(payload) = build_presence_payload(dir, version) {
+                return Some((
+                    PRESENCE_ENDPOINT,
+                    serde_json::to_vec(&payload).expect("serialize presence"),
+                ));
+            }
+        }
+        if let Some(body) = self.results.pop_front() {
+            return Some((AGGREGATE_ENDPOINT, body));
+        }
+        self.sending = false;
+        None
+    }
 }
 
-fn build_aggregate_payload(event: TelemetryEventRequest) -> AggregateTelemetryPayload {
-    AggregateTelemetryPayload {
+fn build_aggregate_payload(
+    event: &TelemetryEventRequest,
+) -> Result<AggregateTelemetryPayload<'_>, String> {
+    if !matches!(event.kind.as_str(), "analysis" | "conversion") {
+        return Err("unsupported telemetry event kind".to_string());
+    }
+    let error_code = match event.outcome.as_str() {
+        "success" => "-",
+        "failure" => categorized_error_code(event.error_code.as_deref()),
+        _ => return Err("unsupported telemetry outcome".to_string()),
+    };
+    Ok(AggregateTelemetryPayload {
         schema_version: 1,
         app_version: env!("CARGO_PKG_VERSION"),
-        playback_version: event.playback_version.unwrap_or_else(|| "-".to_string()),
-        kind: event.kind,
-        outcome: event.outcome,
-        demo_source: event.demo_source.unwrap_or_else(|| "unknown".to_string()),
-        error_code: event.error_code.unwrap_or_else(|| "-".to_string()),
-        rounds_bucket: event.rounds_bucket.unwrap_or_else(|| "unknown".to_string()),
-        duration_bucket: event
-            .duration_bucket
-            .unwrap_or_else(|| "unknown".to_string()),
-    }
+        playback_version: bounded_version(event.playback_version.as_deref()),
+        kind: &event.kind,
+        outcome: &event.outcome,
+        demo_source: bounded_demo_source(event.demo_source.as_deref()),
+        error_code,
+        rounds_bucket: bounded_rounds_bucket(event.rounds_bucket.as_deref()),
+        duration_bucket: bounded_duration_bucket(event.duration_bucket.as_deref()),
+    })
 }
 
 fn build_presence_payload(
     local_data: &Path,
-    event: TelemetryEventRequest,
+    playback_version: String,
 ) -> Option<PresenceTelemetryPayload> {
     let day_number = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs() / (24 * 60 * 60);
     let seed = load_or_create_seed(local_data)?;
@@ -208,7 +225,7 @@ fn build_presence_payload(
         schema_version: 1,
         daily_id,
         app_version: env!("CARGO_PKG_VERSION"),
-        playback_version: event.playback_version.unwrap_or_else(|| "-".to_string()),
+        playback_version,
     })
 }
 
@@ -236,9 +253,9 @@ fn load_or_create_seed(local_data: &Path) -> Option<Uuid> {
     }
 }
 
-fn bounded_version(value: Option<&str>) -> String {
+fn bounded_version(value: Option<&str>) -> &str {
     let Some(value) = value else {
-        return "-".to_string();
+        return "-";
     };
     if !value.is_empty()
         && value.len() <= 32
@@ -246,9 +263,9 @@ fn bounded_version(value: Option<&str>) -> String {
             byte.is_ascii_alphanumeric() || (index > 0 && b".+-".contains(&byte))
         })
     {
-        value.to_string()
+        value
     } else {
-        "-".to_string()
+        "-"
     }
 }
 
@@ -399,9 +416,8 @@ fn bounded_duration_bucket(value: Option<&str>) -> &str {
 mod tests {
     use super::*;
 
-    #[test]
-    fn aggregate_payload_has_no_linkable_identifier() {
-        let event = normalize_event(TelemetryEventRequest {
+    fn analysis() -> TelemetryEventRequest {
+        TelemetryEventRequest {
             playback_version: Some("1.1.2".to_string()),
             kind: "analysis".to_string(),
             outcome: "success".to_string(),
@@ -409,9 +425,64 @@ mod tests {
             error_code: None,
             rounds_bucket: Some("13-24".to_string()),
             duration_bucket: Some("10-29s".to_string()),
-        })
-        .expect("valid event");
-        let value = serde_json::to_value(build_aggregate_payload(event)).expect("serialize");
+        }
+    }
+
+    fn ping() -> TelemetryEventRequest {
+        TelemetryEventRequest {
+            kind: "session".into(),
+            outcome: "ping".into(),
+            ..analysis()
+        }
+    }
+
+    #[test]
+    fn batch_burst_uses_one_sender_and_bounds_pending_results() {
+        let mut outbox = Outbox::default();
+        assert!(!outbox.enqueue(analysis()).unwrap());
+        outbox.configure(true, false, None);
+        for index in 0..=MAX_PENDING_RESULTS {
+            assert_eq!(outbox.enqueue(analysis()).unwrap(), index == 0);
+        }
+        assert_eq!(outbox.results.len(), MAX_PENDING_RESULTS);
+        assert_eq!(outbox.next_request().unwrap().0, AGGREGATE_ENDPOINT);
+        outbox.configure(false, false, None);
+        outbox.configure(true, false, None);
+        assert!(outbox.next_request().is_none());
+        assert!(outbox.enqueue(analysis()).unwrap());
+    }
+
+    #[test]
+    fn presence_has_priority_and_opt_out_prevents_seed_recreation() {
+        let dir = std::env::temp_dir().join(format!("demotracer-presence-{}", Uuid::new_v4()));
+        let seed = dir.join(TELEMETRY_SEED_FILE);
+        let mut outbox = Outbox::default();
+        assert!(!outbox.enqueue(ping()).unwrap());
+        assert!(outbox.configure(true, true, Some(dir.clone())));
+        assert!(!outbox.configure(false, true, Some(dir.clone())));
+        assert!(!outbox.configure(true, true, Some(dir.clone())));
+        assert!(outbox.enqueue(analysis()).unwrap());
+        assert!(!outbox.enqueue(ping()).unwrap());
+        assert!(!outbox.enqueue(ping()).unwrap());
+        let (endpoint, body) = outbox.next_request().unwrap();
+        assert_eq!(endpoint, PRESENCE_ENDPOINT);
+        let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(payload.as_object().unwrap().len(), 4);
+        assert_eq!(payload["dailyId"].as_str().unwrap().len(), 64);
+        assert!(seed.exists());
+        assert_eq!(outbox.next_request().unwrap().0, AGGREGATE_ENDPOINT);
+        assert!(!outbox.enqueue(analysis()).unwrap());
+        assert!(!outbox.enqueue(ping()).unwrap());
+        outbox.configure(true, false, Some(dir.clone()));
+        assert_eq!(outbox.next_request().unwrap().0, AGGREGATE_ENDPOINT);
+        assert!(outbox.next_request().is_none());
+        assert!(!seed.exists());
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn aggregate_payload_has_no_linkable_identifier() {
+        let value = serde_json::to_value(build_aggregate_payload(&analysis()).unwrap()).unwrap();
         assert!(value.get("eventId").is_none());
         assert!(value.get("dailyId").is_none());
         assert!(value.get("installationId").is_none());
@@ -470,9 +541,7 @@ mod tests {
             let event: TelemetryEventRequest = serde_json::from_value(serde_json::json!({
                 "kind": "conversion", "outcome": "failure", "errorCode": local["telemetryErrorCode"],
             })).unwrap();
-            let payload =
-                serde_json::to_value(build_aggregate_payload(normalize_event(event).unwrap()))
-                    .unwrap();
+            let payload = serde_json::to_value(build_aggregate_payload(&event).unwrap()).unwrap();
             assert_eq!(payload["errorCode"], expected);
             assert_eq!(payload.as_object().unwrap().len(), 9);
             assert!(!payload.to_string().contains("private"));

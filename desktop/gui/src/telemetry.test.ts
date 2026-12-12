@@ -54,6 +54,9 @@ test("presence statistics default to no consent and migrate an earlier choice", 
 test("demo source telemetry is categorical and never forwards source text", () => {
   assert.equal(telemetryDemoSource({ name: "5E", evidence: "serverName" }), "5e");
   assert.equal(telemetryDemoSource({ name: "Perfect World", evidence: "serverName" }), "perfect-world");
+  assert.equal(telemetryDemoSource({ name: " FACEIT ", evidence: "serverName" }), "faceit");
+  assert.equal(telemetryDemoSource({ name: "__proto__", evidence: "serverName" }), "other");
+  assert.equal(telemetryDemoSource({ name: "constructor", evidence: "serverName" }), "other");
   assert.equal(telemetryDemoSource({ name: "Private Server 192.0.2.1", evidence: "serverName" }), "other");
   assert.equal(telemetryDemoSource(null), "unknown");
 });

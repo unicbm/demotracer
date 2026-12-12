@@ -456,20 +456,22 @@ function App() {
     }
   }, []);
   const presenceTelemetryEnabled = presenceTelemetryConsent === "enabled";
+  // Long-running batches and the heartbeat must use the latest consent and version.
+  const telemetryOptions = {
+    aggregateEnabled: aggregateTelemetryEnabled,
+    presenceEnabled: presenceTelemetryEnabled,
+    playbackVersion: playbackRelease?.currentVersion ?? null,
+  };
+  const telemetryRef = useRef(telemetryOptions);
+  telemetryRef.current = telemetryOptions;
   const submitTelemetry = useCallback((submission: TelemetrySubmission) => {
-    const enabled = submission.kind === "session" ? presenceTelemetryEnabled : aggregateTelemetryEnabled;
+    const { aggregateEnabled, presenceEnabled, playbackVersion } = telemetryRef.current;
+    const enabled = submission.kind === "session" ? presenceEnabled : aggregateEnabled;
     if (!enabled || !("__TAURI_INTERNALS__" in window)) return;
     void invoke<void>("submit_telemetry", {
-      event: {
-        playbackVersion: playbackRelease?.currentVersion ?? null,
-        demoSource: "unknown",
-        errorCode: "-",
-        roundsBucket: "unknown",
-        durationBucket: "unknown",
-        ...submission,
-      },
+      event: { playbackVersion, ...submission },
     }).catch(() => undefined);
-  }, [aggregateTelemetryEnabled, playbackRelease?.currentVersion, presenceTelemetryEnabled]);
+  }, []);
   const libraryRoot = libraryPreferences.exportRoot;
   const libraryRoots = libraryPreferences.roots;
   const numberFormat = useMemo(() => new Intl.NumberFormat(language === "zh" ? "zh-CN" : "en-US"), [language]);
@@ -653,23 +655,21 @@ function App() {
     }
     if (!("__TAURI_INTERNALS__" in window)) return;
 
-    let disposed = false;
-    let timer: number | undefined;
-    void invoke<void>("configure_telemetry", {
+    void invoke<boolean>("configure_telemetry", {
       aggregateEnabled: aggregateTelemetryEnabled,
       presenceEnabled: presenceTelemetryEnabled,
-    }).then(() => {
-      if (disposed || !presenceTelemetryEnabled) return;
-      submitTelemetry({ kind: "session", outcome: "ping" });
-      timer = window.setInterval(() => {
-        submitTelemetry({ kind: "session", outcome: "ping" });
-      }, 5 * 60_000);
+    }).then((startPresence) => {
+      if (startPresence) submitTelemetry({ kind: "session", outcome: "ping" });
     }).catch(() => undefined);
-    return () => {
-      disposed = true;
-      if (timer != null) window.clearInterval(timer);
-    };
   }, [aggregateTelemetryEnabled, presenceTelemetryConsent, presenceTelemetryEnabled, submitTelemetry]);
+
+  useEffect(() => {
+    if (!presenceTelemetryEnabled || !("__TAURI_INTERNALS__" in window)) return;
+    const timer = window.setInterval(() => {
+      submitTelemetry({ kind: "session", outcome: "ping" });
+    }, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, [presenceTelemetryEnabled, submitTelemetry]);
 
 
 
