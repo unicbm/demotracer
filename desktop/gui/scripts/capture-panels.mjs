@@ -36,9 +36,9 @@ const scenarios = [
   ['library', '回放库', async p => p.locator('.library-list').waitFor()],
   ['import', '导入 Demo', async p => { await p.locator('.app-sidebar').getByRole('button', { name: '导入 Demo', exact: true }).click(); await p.locator('.batch-workspace').waitFor(); }],
   ['archive', '回放与选手', async p => p.locator('.archive-workspace').waitFor()],
-  ['settings', '通用设置', async p => p.locator('.app-sidebar').getByRole('button', { name: '设置', exact: true }).click()],
+  ['settings', '通用设置', async p => { await p.locator('.app-sidebar').getByRole('button', { name: '设置', exact: true }).click(); await p.locator('.settings-appearance-pane').waitFor(); }],
   ['appearance', '主题设置', async p => { await p.locator('.app-sidebar').getByRole('button', { name: '设置', exact: true }).click(); await p.getByRole('button', { name: /^主题设置/ }).click(); await p.getByRole('dialog').waitFor(); }],
-  ['tools', '准星工具', async p => p.locator('.app-sidebar').getByRole('button', { name: '工具', exact: true }).click()],
+  ['tools', '准星工具', async p => { await p.locator('.app-sidebar').getByRole('button', { name: '工具', exact: true }).click(); await p.locator('.tools-workspace').waitFor(); }],
   ['logs', '活动日志', async p => p.locator('.app-sidebar').getByRole('button', { name: '日志', exact: true }).click()],
   ['update', '升级提示', async p => {
     await p.locator('.sidebar-update-action').click();
@@ -64,6 +64,9 @@ try {
       await page.locator('.app-sidebar').waitFor();
       await navigate(page);
       await page.evaluate(() => document.fonts.ready);
+      await page.locator('.map-artwork-image').evaluateAll(images => Promise.all(images
+        .filter(image => image.getBoundingClientRect().top < innerHeight)
+        .map(image => image.decode())));
       await page.screenshot({ path: resolve(output, `${scenario}.png`), animations: 'disabled' });
       const unexpected = await page.evaluate(() => window.__visualUnexpected);
       if (errors.length || unexpected.length) throw new Error(JSON.stringify({ errors, unexpected }));

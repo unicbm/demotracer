@@ -52,15 +52,11 @@ export interface RosterPlayer {
 }
 
 interface RosterTeamProps<T extends RosterPlayer> {
+  table: ReturnType<typeof buildRosterTable>;
   teamId: string;
   name: string;
   players: T[];
   words: TextDictionary;
-  /** Highest MVP count in the match; players who hold it are emphasised. */
-  mvpLeader?: number | null;
-  /** Highest ADR in the match, used to scale the ADR bars of both tables alike. */
-  adrMax?: number | null;
-  matchRounds?: number | null;
   className?: string;
   steamProfiles?: SteamProfileMap;
   retentionPriority?: boolean;
@@ -845,27 +841,16 @@ export function PlayerDossier({
 
 type RosterStatKey = "kills" | "deaths" | "assists" | "adr" | "kd" | "kpr" | "headshots" | "hs" | "mvps";
 
-export function RosterTeam<T extends RosterPlayer>({
-  teamId,
-  name,
-  players,
-  words,
-  mvpLeader = null,
-  adrMax = null,
-  matchRounds = null,
-  className = "",
-  steamProfiles,
-  retentionPriority = false,
-  onSetPlayerPriority,
-  onSelectPlayer,
-  onCopy,
-  onOpenExternal,
-}: RosterTeamProps<T>) {
-  const [menu, setMenu] = useState<ContextMenuState | null>(null);
-  const canPrioritize = retentionPriority && players.length > 1 && Boolean(onSetPlayerPriority);
+export function buildRosterTable(roster: RosterPlayer[], matchRounds: number | null, words: TextDictionary) {
+  const mvpLeader = Math.max(0, ...roster.map((player) => player.mvps ?? 0)) || null;
+  const adrMax = Math.max(0, ...roster.map((player) => {
+    const rounds = player.details?.statsRounds ?? matchRounds;
+    const damage = player.details?.totalDamage;
+    return damage != null && rounds ? damage / rounds : 0;
+  }));
   const hasValue = (value: number | null | undefined): value is number => value !== null && value !== undefined;
   const stat = (value: number | null | undefined) => hasValue(value) ? String(value) : "—";
-  const playerStats = players.map((player) => {
+  const playerStats = new Map(roster.map((player) => {
     const kills = player.kills;
     const deaths = player.deaths;
     const assists = player.assists;
@@ -873,7 +858,7 @@ export function RosterTeam<T extends RosterPlayer>({
     const totalDamage = player.details?.totalDamage;
     const rounds = player.details?.statsRounds ?? matchRounds;
     const validRounds = rounds !== null && rounds !== undefined && rounds > 0 ? rounds : null;
-    return {
+    return [player, {
       kills: hasValue(kills) ? stat(kills) : null,
       deaths: hasValue(deaths) ? stat(deaths) : null,
       assists: hasValue(assists) ? stat(assists) : null,
@@ -894,21 +879,41 @@ export function RosterTeam<T extends RosterPlayer>({
         ? `${(headshots / kills * 100).toFixed(1)}%`
         : null,
       mvps: hasValue(player.mvps) ? String(player.mvps) : null,
-    };
-  });
+    }] as const;
+  }));
   const allColumns: Array<{ key: RosterStatKey; label: string; width: string }> = [
     { key: "kills", label: "K", width: "minmax(24px, .32fr)" },
     { key: "deaths", label: "D", width: "minmax(24px, .32fr)" },
     { key: "assists", label: "A", width: "minmax(24px, .32fr)" },
     { key: "adr", label: words.adr, width: "minmax(92px, 1.3fr)" },
-    { key: "kd", label: words.kd, width: "minmax(36px, .46fr)" },
-    { key: "kpr", label: "KPR", width: "minmax(40px, .5fr)" },
+    { key: "kd", label: words.kd, width: "minmax(calc(var(--ui-font-size) * 2.65), .46fr)" },
+    { key: "kpr", label: "KPR", width: "minmax(calc(var(--ui-font-size) * 2.7), .5fr)" },
     { key: "headshots", label: words.headshotKillsShort, width: "minmax(38px, .46fr)" },
-    { key: "hs", label: "HS%", width: "minmax(48px, .58fr)" },
-    { key: "mvps", label: "MVP", width: "minmax(34px, .42fr)" },
+    { key: "hs", label: "HS%", width: "minmax(calc(var(--ui-font-size) * 3.6), .58fr)" },
+    { key: "mvps", label: "MVP", width: "minmax(calc(var(--ui-font-size) * 2.4), .42fr)" },
   ];
-  const columns = allColumns.filter((column) => playerStats.some((values) => values[column.key] !== null));
+  const columns = allColumns.filter((column) => roster.some((player) => playerStats.get(player)![column.key] !== null));
   const gridTemplateColumns = `minmax(160px, 1.45fr) ${columns.map((column) => column.width).join(" ")}`;
+  return { columns, gridTemplateColumns, playerStats, mvpLeader };
+}
+
+export function RosterTeam<T extends RosterPlayer>({
+  table,
+  teamId,
+  name,
+  players,
+  words,
+  className = "",
+  steamProfiles,
+  retentionPriority = false,
+  onSetPlayerPriority,
+  onSelectPlayer,
+  onCopy,
+  onOpenExternal,
+}: RosterTeamProps<T>) {
+  const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const canPrioritize = retentionPriority && players.length > 1 && Boolean(onSetPlayerPriority);
+  const { columns, gridTemplateColumns, playerStats, mvpLeader } = table;
   const openPlayerMenu = (
     event: ReactMouseEvent,
     player: T,
@@ -957,7 +962,7 @@ export function RosterTeam<T extends RosterPlayer>({
         {players.map((player, playerIndex) => {
           const selection = { teamId, playerIndex };
           const selectionKey = playerSelectionKey(selection);
-          const values = playerStats[playerIndex];
+          const values = playerStats.get(player)!;
           return (
             <li
               className={`roster-player${canPrioritize ? " has-retention" : ""}`}

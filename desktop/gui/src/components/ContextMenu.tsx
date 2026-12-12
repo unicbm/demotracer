@@ -30,11 +30,14 @@ export function ContextMenu({ menu, onClose }: {
   useEffect(() => {
     window.addEventListener("blur", onClose);
     window.addEventListener("resize", onClose);
-    window.addEventListener("scroll", onClose, true);
+    const closeOnScroll = (event: Event) => {
+      if (!(event.target instanceof Element && event.target.closest(".app-context-menu"))) onClose();
+    };
+    window.addEventListener("scroll", closeOnScroll, true);
     return () => {
       window.removeEventListener("blur", onClose);
       window.removeEventListener("resize", onClose);
-      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("scroll", closeOnScroll, true);
     };
   }, [onClose]);
 
@@ -42,9 +45,10 @@ export function ContextMenu({ menu, onClose }: {
     <Menu
       opened
       withinPortal
-      position="bottom-start"
-      offset={0}
-      width={220}
+      position="right-start"
+      middlewares={{ flip: { crossAxis: false }, shift: { padding: 8 } }}
+      offset={4}
+      width="max-content"
       shadow="lg"
       radius="md"
       trapFocus
@@ -59,13 +63,13 @@ export function ContextMenu({ menu, onClose }: {
           style={{ position: "fixed", left: menu.x, top: menu.y, width: 1, height: 1, pointerEvents: "none" }}
         />
       </Menu.Target>
-      <Menu.Dropdown aria-label={menu.label}>
+      <Menu.Dropdown className="app-context-menu" aria-label={menu.label}>
         {menu.items.map((item, index) => (
           <div key={`${item.label}-${index}`}>
             {item.dividerBefore ? <Menu.Divider /> : null}
             <Menu.Item
               leftSection={item.icon}
-              color={item.danger ? "red" : undefined}
+              className={item.danger ? "is-danger" : undefined}
               disabled={item.disabled}
               onClick={() => {
                 onClose();

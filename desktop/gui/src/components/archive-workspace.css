@@ -12,17 +12,6 @@
   overflow-x: hidden;
   overflow-y: auto;
   background: var(--workspace);
-  scrollbar-width: none;
-}
-
-.app-workspace .archive-workspace {
-  scrollbar-width: none;
-}
-
-.app-workspace .archive-workspace::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
 }
 
 .archive-toolbar {
@@ -1237,33 +1226,6 @@
   font-style: normal;
 }
 
-.archive-round-meta {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 7px;
-}
-
-.archive-round-meta b {
-  color: var(--text-secondary);
-  font-size: var(--type-tiny);
-  font-weight: var(--weight-semibold);
-}
-
-.archive-round-meta small {
-  display: inline-flex;
-  color: var(--trace);
-  font-size: var(--type-caption);
-  font-weight: var(--weight-bold);
-  white-space: nowrap;
-}
-
-.archive-round-meta small.is-warning {
-  color: var(--warning);
-}
-
-
-
 .archive-empty-state {
   display: flex;
   align-items: center;
@@ -1536,8 +1498,6 @@
   }
   .archive-round-number { font-size: var(--type-body); }
   .archive-round-score { font-size: var(--type-support); }
-  .archive-round-meta b { font-size: var(--type-support); }
-  .archive-round-meta small { font-size: var(--type-tiny); }
 
   .archive-playback-pane { padding: 18px 26px var(--space-6); }
   .playback-command-line { min-height: 66px; padding: 10px 11px 10px 15px; }

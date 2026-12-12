@@ -125,6 +125,10 @@ export function currentSteamAlias(profile: SteamProfile | undefined, demoName: s
   return alias;
 }
 
+export function teamAvatarName(team: string) {
+  return team.trim().replace(/^(?:team|队伍)[\s_-]+(?=.)/i, "");
+}
+
 export function teamRepresentative<T extends { name: string; steamId: string }>(teamName: string, players: T[]): T | undefined {
   const normalizedTeam = teamName.trim().toLocaleLowerCase().replace(/^team[\s_-]*/, "").replace(/[\s_-]+/g, "");
   return players.find((player) => player.name.toLocaleLowerCase().replace(/[\s_-]+/g, "") === normalizedTeam)

@@ -446,23 +446,23 @@ input[type="radio"] {
 }
 
 .background-task-strip {
-  position: absolute;
-  z-index: 35;
-  top: 10px;
-  right: 10px;
   display: grid;
+  flex: none;
   grid-template-columns: auto auto minmax(0, 1fr);
   align-items: center;
-  max-width: min(520px, calc(100% - 32px));
-  min-height: 38px;
-  padding: 7px 11px;
-  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-5);
+  gap: var(--space-3);
   color: var(--text-primary);
-  background: color-mix(in srgb, var(--surface-raised) 94%, transparent);
-  border: 1px solid var(--divider-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sheet);
-  backdrop-filter: blur(14px);
+  background: var(--surface-subtle);
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 0;
+}
+
+.import-progress {
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  font-variant-numeric: tabular-nums;
 }
 
 .background-task-strip > i {
@@ -477,7 +477,7 @@ input[type="radio"] {
 .background-task-strip strong { font-size: var(--type-micro); font-weight: var(--weight-semibold); white-space: nowrap; }
 .background-task-strip code { overflow: hidden; color: var(--text-tertiary); font-family: var(--mono); font-size: var(--type-tiny); text-overflow: ellipsis; white-space: nowrap; }
 .batch-task-return { font: inherit; text-align: left; cursor: pointer; }
-.batch-task-return:hover { border-color: color-mix(in srgb, var(--trace) 48%, var(--divider-strong)); }
+.batch-task-return:hover { background: var(--hover-row); }
 
 @keyframes task-spin { to { transform: rotate(360deg); } }
 
@@ -1235,7 +1235,7 @@ input[type="radio"] {
   margin-top: 10px;
   color: var(--text-secondary);
   font-size: var(--type-body);
-  line-height: 21px;
+  line-height: 1.5;
 }
 
 .dialog-target-name {
@@ -1271,10 +1271,12 @@ input[type="radio"] {
   gap: var(--space-2);
 }
 
-.dialog-actions.three-actions {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+.dialog-surface:has(.dialog-actions.three-actions) {
+  width: min(max(520px, 34em), calc(100vw - 48px));
 }
+
+.dialog-actions.three-actions { flex-wrap: wrap; }
+.dialog-actions.three-actions > :first-child { margin-right: auto; }
 
 .drop-overlay {
   position: fixed;

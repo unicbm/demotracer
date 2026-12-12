@@ -4,19 +4,20 @@
  * See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TextDictionary } from "../i18n";
 import { formatBytes, formatDuration } from "../displayFormat";
 import {
   AlertIcon,
   ArrowIcon,
   CheckIcon,
-  CloseIcon,
   FolderIcon,
   ReplayIcon,
 } from "../icons";
 import type { Language } from "../types";
-import { BATCH_SELECTION_LIMIT, type BatchJobPhase, type BatchRunState } from "../batchSession";
+import { changeBatchSelection, type BatchItemProgress, type BatchJobPhase, type BatchRunState } from "../batchSession";
+import { ListPagination, PAGE_SIZE } from "./ListPagination";
+import { SearchField } from "./SearchField";
 import { SwitchControl } from "./SwitchControl";
 
 export type BatchCandidateStatus = "ready" | "imported";
@@ -35,8 +36,6 @@ export interface BatchJobItem {
   path: string;
   fileName: string;
   phase: BatchJobPhase;
-  /** Normalized 0..1 progress. Omit when the active phase is indeterminate. */
-  progress?: number | null;
   startedAtMs?: number;
   finishedAtMs?: number;
   error?: string | null;
@@ -59,6 +58,7 @@ export interface BatchWorkspaceProps {
   startDisabled: boolean;
   canResume: boolean;
   jobs: readonly BatchJobItem[];
+  readProgress: (id: string) => BatchItemProgress | undefined;
   summary: BatchRunSummary;
   soundNotifications: boolean;
   experimentalFastParse: boolean;
@@ -76,343 +76,232 @@ export interface BatchWorkspaceProps {
   onResume: () => void;
   onStop: () => void;
   onFinish: () => void;
-  onRetryJob?: (jobId: string) => void;
+  onRetryJob: (jobId?: string) => void;
   onOpenArchive?: (job: BatchJobItem) => void;
 }
 
-interface BatchCopy {
-  title: string;
-  reselect: string;
-  close: string;
-  selected: string;
-  selectAll: string;
-  clear: string;
-  noCandidates: string;
-  replace: string;
-  settings: string;
-  cosmetics: string;
-  sound: string;
-  progress: string;
-  failed: string;
-  processed: string;
-  phase: Record<BatchJobPhase, string>;
-  retry: string;
-  openArchive: string;
-  start: string;
-  resume: string;
-  stop: string;
-  stopping: string;
-  finish: string;
-}
-
-const COPY: Record<Language, BatchCopy> = {
+const COPY = {
   zh: {
-    title: "导入 Demo",
-    reselect: "重新选择",
-    close: "关闭",
-    selected: "已选 {count} / {limit}",
-    selectAll: "全选",
-    clear: "取消选择",
-    noCandidates: "没有可处理的 Demo",
-    replace: "替换",
-    settings: "设置",
-    cosmetics: "饰品",
-    sound: "完成提醒",
-    progress: "进度",
-    failed: "失败",
-    processed: "已处理 {done} / {total}",
+    reselect: "重新选择", selected: "已选 {count} / {total}", selectAll: "全选", clear: "取消选择",
+    selectMatches: "全选匹配项", clearMatches: "取消匹配项", search: "搜索文件名或目录",
+    noResults: "没有匹配的 Demo", replace: "将替换", cosmetics: "导出饰品", sound: "完成提醒",
+    processed: "已处理 {done} / {total}", onlyFailed: "仅看失败", retryAll: "重试全部失败项",
+    retry: "重试", open: "打开", start: "开始导入", resume: "继续导入",
+    stop: "完成当前项后暂停", stopping: "正在等待当前项完成", finish: "返回回放库",
+    follow: "定位当前任务", exit: "取消导入", folder: "所在目录", name: "文件名", size: "大小", status: "状态",
     phase: {
-      queued: "等待",
-      decompressing: "解压",
-      parsing: "解析",
-      analyzing: "分析",
-      converting: "写入",
-      validating: "验证",
-      completed: "已入库",
-      failed: "失败",
+      queued: "等待", decompressing: "解压", parsing: "解析", analyzing: "分析", converting: "写入",
+      validating: "验证", completed: "已入库", failed: "失败",
     },
-    retry: "重试",
-    openArchive: "打开",
-    start: "开始导入",
-    resume: "继续",
-    stop: "停止派发",
-    stopping: "正在停止",
-    finish: "结束并返回回放库",
   },
   en: {
-    title: "Import demos",
-    reselect: "Choose again",
-    close: "Close",
-    selected: "Selected {count} of {limit}",
-    selectAll: "Select all",
-    clear: "Clear selection",
-    noCandidates: "No demos available",
-    replace: "Replace",
-    settings: "Settings",
-    cosmetics: "Cosmetics",
-    sound: "Completion sound",
-    progress: "Progress",
-    failed: "Failed",
-    processed: "Processed {done} of {total}",
+    reselect: "Choose again", selected: "{count} of {total} selected", selectAll: "Select all", clear: "Clear selection",
+    selectMatches: "Select matches", clearMatches: "Clear matches", search: "Search files or folders",
+    noResults: "No matching demos", replace: "Will replace", cosmetics: "Cosmetics", sound: "Completion sound",
+    processed: "Processed {done} of {total}", onlyFailed: "Failures only", retryAll: "Retry all failed",
+    retry: "Retry", open: "Open", start: "Start import", resume: "Resume",
+    stop: "Pause after current demo", stopping: "Finishing current demo", finish: "Back to library",
+    follow: "Show current task", exit: "Cancel import", folder: "Folder", name: "File name", size: "Size", status: "Status",
     phase: {
-      queued: "Queued",
-      decompressing: "Decompressing",
-      parsing: "Parsing",
-      analyzing: "Analyzing",
-      converting: "Writing",
-      validating: "Validating",
-      completed: "Imported",
-      failed: "Failed",
+      queued: "Queued", decompressing: "Decompressing", parsing: "Parsing", analyzing: "Analyzing", converting: "Writing",
+      validating: "Validating", completed: "Imported", failed: "Failed",
     },
-    retry: "Retry",
-    openArchive: "Open",
-    start: "Start import",
-    resume: "Resume",
-    stop: "Stop dispatch",
-    stopping: "Stopping",
-    finish: "Finish and return to library",
   },
 };
 
-function clampProgress(value: number | null | undefined): number | null {
-  if (value === null || value === undefined || !Number.isFinite(value)) return null;
-  return Math.min(1, Math.max(0, value));
-}
-
-function isCandidateSelectable(candidate: BatchImportCandidate): boolean {
-  return candidate.status === "ready";
-}
-
 function isJobActive(phase: BatchJobPhase): boolean {
-  return ["decompressing", "parsing", "analyzing", "converting", "validating"].includes(phase);
+  return phase !== "queued" && phase !== "failed" && phase !== "completed";
+}
+
+// Export may emit hundreds of per-player events. Only the running row needs live updates.
+function LiveProgress({ job, readProgress }: { job: BatchJobItem; readProgress: BatchWorkspaceProps["readProgress"] }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(timer);
+  }, []);
+  const progress = readProgress(job.id)?.progress;
+  return <>
+    <progress max={1} value={progress ?? undefined} aria-label={job.fileName} />
+    {job.startedAtMs != null ? <time>{formatDuration((now - job.startedAtMs) / 1000)}</time> : null}
+  </>;
+}
+
+function FileLabel({ path, name }: { path: string; name: string }) {
+  const parent = path.slice(0, -name.length).replace(/[\\/]+$/, "");
+  // Preserve the identifying map/segment suffix when multiple names share a long prefix.
+  const suffix = name.match(/.{1,10}\.dem(?:\.zst)?$/iu)?.index ?? name.length;
+  return <>
+    <strong className="batch-file-name" title={path}><span>{name.slice(0, suffix)}</span><span>{name.slice(suffix)}</span></strong>
+    <span className="batch-folder" title={parent}><FolderIcon size={16} /><bdi>{parent.split(/[\\/]/).at(-1)}</bdi></span>
+  </>;
 }
 
 export function BatchWorkspace({
-  words,
-  language,
-  notice,
-  candidates,
-  selectedCandidateIds,
-  runState,
-  startDisabled,
-  canResume,
-  jobs,
-  summary,
-  soundNotifications,
-  experimentalFastParse,
-  onFastParseChange,
-  exportCosmetics,
-  cosmeticOptionsLocked,
-  onChooseDemos,
-  onBack,
-  onSelectionChange,
-  onSoundNotificationsChange,
-  onCosmeticOptionsChange,
-  onStart,
-  onResume,
-  onStop,
-  onFinish,
-  onRetryJob,
-  onOpenArchive,
+  words, language, notice, candidates, selectedCandidateIds, runState, startDisabled, canResume,
+  jobs, readProgress, summary, soundNotifications, experimentalFastParse, onFastParseChange,
+  exportCosmetics, cosmeticOptionsLocked, onChooseDemos, onBack, onSelectionChange,
+  onSoundNotificationsChange, onCosmeticOptionsChange, onStart, onResume, onStop, onFinish,
+  onRetryJob, onOpenArchive,
 }: BatchWorkspaceProps) {
   const copy = COPY[language];
-  const selected = useMemo(
-    () => new Set(selectedCandidateIds.slice(0, BATCH_SELECTION_LIMIT)),
-    [selectedCandidateIds],
-  );
   const working = runState === "running" || runState === "stopping";
-  const [clock, setClock] = useState(Date.now);
+  const choosing = jobs.length === 0;
+  const [query, setQuery] = useState("");
+  const [failedOnly, setFailedOnly] = useState(false);
+  const [manualPage, setManualPage] = useState<number | null>(null);
+  const anchor = useRef<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const selected = useMemo(() => new Set(selectedCandidateIds), [selectedCandidateIds]);
+  const selectedSize = useMemo(() => candidates.reduce(
+    (total, candidate) => total + (selected.has(candidate.id) ? Number(candidate.sizeBytes) : 0), 0,
+  ), [candidates, selected]);
+  const replacing = useMemo(() => candidates.filter((item) =>
+    item.status === "ready" && item.reason && selected.has(item.id)).length, [candidates, selected]);
+  const search = query.trim().toLowerCase();
+  const filtered = useMemo(() => search
+    ? candidates.filter((item) => item.path.toLowerCase().includes(search))
+    : candidates, [candidates, search]);
+  const ready = useMemo(() => filtered.filter((item) => item.status === "ready").map((item) => item.id), [filtered]);
+  const selectedMatches = useMemo(() => ready.reduce(
+    (count, id) => count + Number(selected.has(id)), 0,
+  ), [ready, selected]);
+  const allChecked = ready.length > 0 && selectedMatches === ready.length;
+  const failures = failedOnly && summary.failed > 0;
+  const visibleJobs = failures ? jobs.filter((job) => job.phase === "failed") : jobs;
+  const active = working ? jobs.findIndex((job) => isJobActive(job.phase)) : -1;
+  const count = choosing ? filtered.length : visibleJobs.length;
+  const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const followIndex = active >= 0 ? active : jobs.findIndex((job) => job.phase === "queued");
+  const page = Math.min(pages - 1, manualPage ?? (failures ? 0 : Math.floor(Math.max(0, followIndex) / PAGE_SIZE)));
+  const offset = page * PAGE_SIZE;
+  const processed = summary.completed + summary.failed;
+
   useEffect(() => {
-    if (!working) return;
-    setClock(Date.now());
-    const timer = window.setInterval(() => setClock(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [working]);
-  const selectableCandidates = candidates.filter(isCandidateSelectable);
-  const atLimit = selected.size >= BATCH_SELECTION_LIMIT;
-  const showSelection = jobs.length === 0 || (!working && !canResume && selectableCandidates.length > 0);
-  const processed = Math.min(summary.total, summary.completed + summary.failed);
-  const overallProgress = summary.total > 0 ? Math.min(1, processed / summary.total) : 0;
+    if (working && manualPage === null && !failures) {
+      list.current?.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
+    }
+  }, [active, working, manualPage, failures, page]);
 
-  function toggleCandidate(candidate: BatchImportCandidate) {
-    if (!isCandidateSelectable(candidate) || working) return;
-    const next = new Set(selected);
-    if (next.has(candidate.id)) next.delete(candidate.id);
-    else if (next.size < BATCH_SELECTION_LIMIT) next.add(candidate.id);
-    onSelectionChange([...next]);
-  }
-
-  function selectAll() {
-    if (working) return;
-    onSelectionChange(selectableCandidates.slice(0, BATCH_SELECTION_LIMIT).map((candidate) => candidate.id));
+  function toggle(id: string, checked: boolean, range: boolean) {
+    const from = range && anchor.current ? ready.indexOf(anchor.current) : -1;
+    const to = ready.indexOf(id);
+    const ids = from < 0 ? [id] : ready.slice(Math.min(from, to), Math.max(from, to) + 1);
+    anchor.current = id;
+    onSelectionChange(changeBatchSelection(selected, ids, checked));
   }
 
   return (
     <section className="batch-workspace" aria-labelledby="batch-workspace-title">
       <header className="batch-heading">
-        <h1 id="batch-workspace-title">{copy.title}</h1>
+        <h1 id="batch-workspace-title">{words.navImport}</h1>
+        <span role="status">{choosing
+          ? copy.selected.replace("{count}", String(selected.size)).replace("{total}", String(candidates.length))
+          : copy.processed.replace("{done}", String(processed)).replace("{total}", String(summary.total))}</span>
+        {choosing && selected.size > 0 ? <span className="batch-size">{formatBytes(selectedSize)}</span> : null}
+        {summary.failed > 0 ? <span className="batch-failed">{copy.phase.failed} {summary.failed}</span> : null}
         <div className="batch-heading-actions">
-          {!working ? <button className="quiet-button" type="button" onClick={onChooseDemos}>
-            <FolderIcon size={15} />
-            {copy.reselect}
-          </button> : null}
-          <button className="icon-button" type="button" onClick={onBack} aria-label={copy.close}>
-            <CloseIcon size={16} />
-          </button>
+          {choosing ? <>
+            <button className="quiet-button" type="button" onClick={onChooseDemos} disabled={startDisabled}><FolderIcon size={16} />{copy.reselect}</button>
+            <button className="quiet-button" type="button" onClick={onBack}>{copy.exit}</button>
+          </> : working || canResume ? <button className="quiet-button" type="button" onClick={onBack}>{copy.finish}</button> : null}
         </div>
       </header>
 
-      {notice ? <div className="batch-notice" role="status">{notice}</div> : null}
+      {choosing && (notice || replacing > 0) ? <div className="batch-notice" role="status">
+        {replacing > 0 ? words.batchNoticeReplacing.replace("{count}", String(replacing)) : null} {notice}
+      </div> : null}
+      {choosing ? <div className="batch-tools">
+        <SearchField value={query} placeholder={copy.search} clearLabel={words.clearSearch}
+          onChange={(value) => { setQuery(value); setManualPage(null); anchor.current = null; }} />
+        <button className="text-button" type="button" disabled={!selectedMatches}
+          onClick={() => { anchor.current = null; onSelectionChange(changeBatchSelection(selected, ready, false)); }}>
+          {search ? copy.clearMatches : copy.clear}
+        </button>
+      </div> : <div className="batch-tools">
+        <progress aria-label={words.navImport} value={processed} max={summary.total} />
+        {summary.failed > 0 ? <button type="button" className="secondary-button" aria-pressed={failures}
+          onClick={() => { setFailedOnly(!failures); setManualPage(null); }}>{copy.onlyFailed}</button> : null}
+        {working && (manualPage !== null || failures) ? <button type="button" className="text-button"
+          onClick={() => { setManualPage(null); setFailedOnly(false); }}>{copy.follow}</button> : null}
+      </div>}
 
-      <div className="batch-content">
-        {showSelection ? <section className="batch-candidate-pane" aria-labelledby="batch-candidate-title">
-          <header className="batch-section-heading">
-            <strong id="batch-candidate-title">{copy.selected.replace("{count}", String(selected.size)).replace("{limit}", String(BATCH_SELECTION_LIMIT))}</strong>
-            <div>
-              <button className="text-button" type="button" onClick={selectAll} disabled={working || selected.size === selectableCandidates.length || atLimit}>
-                {copy.selectAll}
-              </button>
-              <button className="text-button" type="button" onClick={() => onSelectionChange([])} disabled={working || selected.size === 0}>
-                {copy.clear}
-              </button>
-            </div>
-          </header>
-
-          <div className="batch-candidate-list">
-            {candidates.length > 0 ? candidates.map((candidate) => {
-              const selectable = isCandidateSelectable(candidate);
-              const checked = selected.has(candidate.id);
-              const disabled = working || !selectable || (!checked && atLimit);
-              const replacing = candidate.status === "ready" && Boolean(candidate.reason);
-              const status = replacing ? copy.replace : candidate.status === "imported" ? copy.phase.completed : null;
-              return (
-                <label
-                  className={`batch-candidate is-${candidate.status}${checked ? " is-selected" : ""}`}
-                  key={candidate.id}
-                  title={candidate.reason || candidate.path}
-                >
-                  <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleCandidate(candidate)} />
-                  <span className="batch-candidate-check" aria-hidden="true">{checked ? <CheckIcon size={11} /> : null}</span>
-                  <span className="batch-candidate-copy">
-                    <strong title={candidate.path}>{candidate.fileName}</strong>
-                    {status ? <small>{status}</small> : null}
-                  </span>
-                  <span className="batch-candidate-size">{formatBytes(candidate.sizeBytes)}</span>
-                </label>
-              );
-            }) : <div className="batch-empty">{copy.noCandidates}</div>}
-          </div>
-        </section> : null}
-
-        <div className="batch-control-pane">
-          {!working && (showSelection || canResume) ? <section className="batch-settings" aria-label={copy.settings}>
-            <div className="batch-toggle-list">
-              <div className="batch-toggle-row">
-                <label htmlFor="batch-fast-parse">{words.experimentalFastParse}</label>
-                <SwitchControl id="batch-fast-parse" checked={experimentalFastParse} disabled={cosmeticOptionsLocked} label={words.experimentalFastParse} onChange={onFastParseChange} />
+      <div className="batch-columns">
+        {choosing ? (
+          <input type="checkbox" checked={allChecked} disabled={!ready.length}
+            ref={(node) => { if (node) node.indeterminate = selectedMatches > 0 && !allChecked; }}
+            aria-label={search ? copy.selectMatches : copy.selectAll}
+            title={search ? copy.selectMatches : copy.selectAll}
+            onChange={(event) => { anchor.current = null; onSelectionChange(changeBatchSelection(selected, ready, event.target.checked)); }} />
+        ) : <span>#</span>}
+        <span>{copy.name}</span><span>{copy.folder}</span>
+        <span>{choosing ? copy.size : copy.status}</span>
+      </div>
+      <div className="batch-list" ref={list} key={`${choosing}-${page}-${failures}-${search}`}>
+        {choosing ? filtered.slice(offset, offset + PAGE_SIZE).map((candidate) => {
+          const checked = selected.has(candidate.id);
+          const imported = candidate.status === "imported";
+          return (
+            <label className="batch-candidate" key={candidate.id}>
+              <input type="checkbox" disabled={imported} checked={checked}
+                onChange={(event) => toggle(candidate.id, event.target.checked, (event.nativeEvent as MouseEvent).shiftKey)} />
+              <FileLabel path={candidate.path} name={candidate.fileName} />
+              <span className="batch-size">
+                {candidate.reason ? <small title={candidate.reason}>{imported ? copy.phase.completed : copy.replace}</small> : null}
+                {formatBytes(candidate.sizeBytes)}
+              </span>
+            </label>
+          );
+        }) : visibleJobs.slice(offset, offset + PAGE_SIZE).map((job, index) => {
+          const running = working && isJobActive(job.phase);
+          return (
+            <article className={`batch-job is-${job.phase}${running ? " is-active" : ""}`} key={job.id}>
+              <span>{offset + index + 1}</span>
+              <FileLabel path={job.path} name={job.fileName} />
+              <div className="batch-job-state">
+                {running ? <LiveProgress job={job} readProgress={readProgress} /> : job.startedAtMs && job.finishedAtMs
+                  ? <time>{formatDuration((job.finishedAtMs - job.startedAtMs) / 1000)}</time> : null}
+                <span className="batch-state-label">
+                  {job.phase === "completed" ? <CheckIcon size={16} /> : job.phase === "failed" ? <AlertIcon size={16} /> : null}
+                  {copy.phase[job.phase]}
+                </span>
+                {!working && job.phase === "failed" ? <button type="button" className="quiet-button" disabled={startDisabled}
+                  onClick={() => onRetryJob(job.id)}><ReplayIcon size={14} />{copy.retry}</button> : null}
+                {!working && job.outputPath && onOpenArchive ? <button type="button" className="quiet-button"
+                  onClick={() => onOpenArchive(job)}>{copy.open}<ArrowIcon size={14} /></button> : null}
               </div>
-              <div className="batch-toggle-row">
-                <label htmlFor="batch-cosmetics">{copy.cosmetics}</label>
-                <SwitchControl
-                  id="batch-cosmetics"
-                  checked={exportCosmetics}
-                  disabled={cosmeticOptionsLocked}
-                  label={copy.cosmetics}
-                  onChange={(exportCosmetics) => onCosmeticOptionsChange({ exportCosmetics })}
-                />
-              </div>
-              <div className="batch-toggle-row">
-                <label htmlFor="batch-completion-sound">{copy.sound}</label>
-                <SwitchControl id="batch-completion-sound" checked={soundNotifications} label={copy.sound} onChange={onSoundNotificationsChange} />
-              </div>
-            </div>
-          </section> : null}
-
-          {jobs.length > 0 || summary.total > 0 ? <section className="batch-monitor" aria-labelledby="batch-monitor-title">
-            <header className="batch-section-heading">
-              <strong id="batch-monitor-title">{copy.progress}</strong>
-              <div className="batch-progress-summary" aria-live="polite">
-                {summary.total > 0 ? (
-                  <>
-                    {summary.failed > 0 ? <span className="is-failed">{copy.failed} <b>{summary.failed}</b></span> : null}
-                    <span>{copy.processed.replace("{done}", String(processed)).replace("{total}", String(summary.total))}</span>
-                  </>
-                ) : null}
-              </div>
-            </header>
-
-            {summary.total > 0 ? (
-              <div className="batch-overall-progress" aria-hidden="true">
-                <span style={{ width: `${overallProgress * 100}%` }} />
-              </div>
-            ) : null}
-
-            <div className="batch-job-list">
-              {jobs.length > 0 ? jobs.map((job) => {
-                const progress = clampProgress(job.progress);
-                const active = isJobActive(job.phase);
-                const elapsedSeconds = job.startedAtMs == null ? null
-                  : Math.max(0, Math.floor(((job.finishedAtMs ?? clock) - job.startedAtMs) / 1000));
-                return (
-                  <article className={`batch-job is-${job.phase}`} key={job.id}>
-                    <span className="batch-job-state" aria-hidden="true">
-                      {job.phase === "completed" ? <CheckIcon size={12} /> : job.phase === "failed" ? <AlertIcon size={12} /> : <i />}
-                    </span>
-                    <div className="batch-job-main">
-                      <header>
-                        <strong title={job.path}>{job.fileName}</strong>
-                        <span>{copy.phase[job.phase]}</span>
-                      </header>
-                      {active ? <div className={`batch-job-progress${progress === null ? " is-indeterminate" : ""}`} aria-hidden="true">
-                        <span style={progress !== null ? { width: `${progress * 100}%` } : undefined} />
-                      </div> : null}
-                      {elapsedSeconds !== null ? (
-                        <div className="batch-job-meta">
-                          <small>{formatDuration(elapsedSeconds) ?? "—"}</small>
-                        </div>
-                      ) : null}
-                      {job.error ? <p className="batch-job-error" role="alert">{job.error}</p> : null}
-                    </div>
-                    <div className="batch-job-actions">
-                      {job.phase === "failed" && onRetryJob && !working ? (
-                        <button className="quiet-button" type="button" onClick={() => onRetryJob(job.id)}>
-                          <ReplayIcon size={13} />{copy.retry}
-                        </button>
-                      ) : null}
-                      {job.phase === "completed" && onOpenArchive && !working ? (
-                        <button className="quiet-button" type="button" onClick={() => onOpenArchive(job)}>
-                          {copy.openArchive}<ArrowIcon size={13} />
-                        </button>
-                      ) : null}
-                    </div>
-                  </article>
-                );
-              }) : null}
-            </div>
-          </section> : null}
-        </div>
+              {job.error ? <p className="batch-job-error" data-selectable="true">{job.error}</p> : null}
+            </article>
+          );
+        })}
+        {count === 0 ? <div className="batch-empty">{copy.noResults}</div> : null}
       </div>
 
+      <ListPagination words={words} page={page} total={count} onChange={setManualPage} />
       <footer className="batch-footer">
+        {!working && (choosing || canResume) ? <div className="batch-options">
+          <label htmlFor="batch-fast-parse">{words.experimentalFastParse}</label>
+          <SwitchControl id="batch-fast-parse" checked={experimentalFastParse} disabled={cosmeticOptionsLocked} label={words.experimentalFastParse} onChange={onFastParseChange} />
+          <label htmlFor="batch-cosmetics">{copy.cosmetics}</label>
+          <SwitchControl id="batch-cosmetics" checked={exportCosmetics} disabled={cosmeticOptionsLocked} label={copy.cosmetics} onChange={(exportCosmetics) => onCosmeticOptionsChange({ exportCosmetics })} />
+          <label htmlFor="batch-completion-sound">{copy.sound}</label>
+          <SwitchControl id="batch-completion-sound" checked={soundNotifications} label={copy.sound} onChange={onSoundNotificationsChange} />
+        </div> : null}
         {working ? (
           <button className="secondary-button" type="button" onClick={onStop} disabled={runState === "stopping"}>
             {runState === "stopping" ? copy.stopping : copy.stop}
           </button>
         ) : canResume ? (
-          <button className="secondary-button" type="button" onClick={onResume}>
-            <ReplayIcon size={15} />{copy.resume}
-          </button>
-        ) : jobs.length > 0 && selected.size === 0 ? (
-          <button className="primary-button" type="button" onClick={onFinish}>
-            {copy.finish}<ArrowIcon size={15} />
-          </button>
-        ) : (
-          <button className="primary-button" type="button" disabled={startDisabled || selected.size === 0} onClick={() => onStart([...selected])}>
-            {copy.start}<ArrowIcon size={15} />
-          </button>
-        )}
+          <button className="primary-button" type="button" disabled={startDisabled} onClick={onResume}><ReplayIcon size={15} />{copy.resume}</button>
+        ) : choosing ? (
+          <button className="primary-button" type="button" disabled={startDisabled || selected.size === 0}
+            onClick={() => { setManualPage(null); onStart([...selected]); }}>{copy.start}<ArrowIcon size={15} /></button>
+        ) : <>
+          {summary.failed > 0 ? <button type="button" className="secondary-button" disabled={startDisabled}
+            onClick={() => onRetryJob()}><ReplayIcon size={15} />{copy.retryAll}</button> : null}
+          <button className="primary-button" type="button" onClick={onFinish}>{copy.finish}<ArrowIcon size={15} /></button>
+        </>}
       </footer>
-
     </section>
   );
 }

@@ -1193,7 +1193,7 @@ async fn choose_demo(initial_path: Option<String>) -> CommandResult<Option<Strin
 async fn choose_demos(initial_path: Option<String>) -> CommandResult<Option<Vec<String>>> {
     tauri::async_runtime::spawn_blocking(move || {
         let mut dialog = rfd::FileDialog::new()
-            .set_title("Choose up to 8 CS2 demos")
+            .set_title("Choose CS2 demos and archives")
             .add_filter("CS2 demos and archives", &["dem", "zst", "zip", "rar"]);
         if let Some(value) = initial_path
             .as_deref()
@@ -1210,15 +1210,6 @@ async fn choose_demos(initial_path: Option<String>) -> CommandResult<Option<Vec<
         let Some(paths) = dialog.pick_files() else {
             return Ok(None);
         };
-        if paths.len() > batch::MAX_BATCH_ITEMS {
-            return Err(CommandErrorDto::new(
-                "demo_selection_too_large",
-                format!(
-                    "Select at most {} demos for one parallel conversion.",
-                    batch::MAX_BATCH_ITEMS
-                ),
-            ));
-        }
         Ok(Some(
             paths
                 .into_iter()
@@ -1496,11 +1487,13 @@ async fn preflight_demo_source(
 #[tauri::command]
 async fn preflight_demo_sources(
     request: PreflightDemoSourcesRequest,
+    events: Channel<demo_import::ImportProgress>,
     state: State<'_, AppState>,
 ) -> CommandResult<Vec<PreflightDemoSourceDto>> {
     let _busy = state.acquire_busy()?;
+    let control = demo_import::ImportControl::new(&state, events);
     tauri::async_runtime::spawn_blocking(move || {
-        preflight_demo_sources_for(&request.paths, &request.library_roots)
+        preflight_demo_sources_for(&request.paths, &request.library_roots, &control)
     })
     .await
     .map_err(|error| CommandErrorDto::new("demo_preflight_worker_failed", error.to_string()))?
@@ -2205,19 +2198,29 @@ fn local_demo_hashes(path: &Path) -> Result<Vec<String>, String> {
 fn preflight_demo_source_for(
     request: &PreflightDemoSourceRequest,
 ) -> CommandResult<PreflightDemoSourceDto> {
-    Ok(
-        preflight_demo_sources_for(std::slice::from_ref(&request.path), &request.library_roots)?
-            .remove(0),
-    )
+    Ok(preflight_demo_sources_for(
+        std::slice::from_ref(&request.path),
+        &request.library_roots,
+        &Default::default(),
+    )?
+    .remove(0))
 }
 
 fn preflight_demo_sources_for(
     paths: &[String],
     library_roots: &[String],
+    control: &demo_import::ImportControl,
 ) -> CommandResult<Vec<PreflightDemoSourceDto>> {
+    if paths.len() > batch::MAX_BATCH_ITEMS {
+        return Err(CommandErrorDto::new(
+            "demo_selection_too_large",
+            format!("Select up to {} demos.", batch::MAX_BATCH_ITEMS),
+        ));
+    }
     let mut sources = Vec::new();
     let mut seen_sources = BTreeSet::new();
     for path in paths {
+        control.check()?;
         let source = resolve_validated_demo_source(&validate_demo_path(path)?)?;
         let key = source
             .primary_path()
@@ -2229,7 +2232,7 @@ fn preflight_demo_sources_for(
         }
     }
 
-    let mut entries = Vec::new();
+    let mut by_hash = BTreeMap::<String, Vec<catalog::LibraryEntryDto>>::new();
     let mut seen_manifests = BTreeSet::new();
     let mut seen_roots = BTreeSet::new();
     for root in library_roots
@@ -2238,6 +2241,7 @@ fn preflight_demo_sources_for(
         .filter(|root| !root.is_empty())
         .take(32)
     {
+        control.check()?;
         let root_key = root.replace('\\', "/").to_ascii_lowercase();
         if !seen_roots.insert(root_key) {
             continue;
@@ -2250,40 +2254,46 @@ fn preflight_demo_sources_for(
         for entry in scan.entries {
             let manifest_key = entry.manifest_path.replace('\\', "/").to_ascii_lowercase();
             if seen_manifests.insert(manifest_key) {
-                entries.push(entry);
+                by_hash
+                    .entry(entry.demo_sha256.trim().to_ascii_lowercase())
+                    .or_default()
+                    .push(entry);
             }
         }
     }
-    entries.sort_by(|left, right| {
-        right
-            .modified_at_ms
-            .cmp(&left.modified_at_ms)
-            .then_with(|| left.manifest_path.cmp(&right.manifest_path))
-    });
+    let total = sources.len();
     sources
         .into_iter()
-        .map(|source| {
+        .enumerate()
+        .map(|(i, source)| {
+            control.check()?;
             let source_path = source.primary_path();
+            control.report(source_path, i + 1, total);
             let source_metadata = source
                 .metadata()
                 .map_err(|error| CommandErrorDto::from_core("demo_source_inspect_failed", error))?;
             // With no archives to compare, hashing/decompressing the demo here serves no purpose.
-            let matches = if entries.is_empty() {
+            let matches = if by_hash.is_empty() {
                 Vec::new()
             } else {
                 let hashes = local_demo_hashes(source_path).map_err(|message| {
                     CommandErrorDto::at_path("demo_fingerprint_failed", message, source_path)
                 })?;
-                entries
+                let mut matches: Vec<_> = hashes
                     .iter()
-                    .filter(|entry| {
-                        hashes
-                            .iter()
-                            .any(|hash| hash.eq_ignore_ascii_case(entry.demo_sha256.trim()))
-                    })
+                    .filter_map(|hash| by_hash.get(&hash.to_ascii_lowercase()))
+                    .flatten()
                     .cloned()
-                    .collect()
+                    .collect();
+                matches.sort_by(|left, right| {
+                    right
+                        .modified_at_ms
+                        .cmp(&left.modified_at_ms)
+                        .then_with(|| left.manifest_path.cmp(&right.manifest_path))
+                });
+                matches
             };
+            control.check()?;
             Ok(PreflightDemoSourceDto {
                 source_path: source_path.display().to_string(),
                 source_size_bytes: source_metadata.size_bytes.to_string(),

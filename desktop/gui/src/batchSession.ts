@@ -6,7 +6,22 @@
 
 import type { BatchItemPhase, BatchLedger, TaskEvent } from "./types";
 
-export const BATCH_SELECTION_LIMIT = 8;
+export const BATCH_SELECTION_LIMIT = 1024;
+
+export function batchSourceRoots(paths: readonly string[]): string[] {
+  return [...new Set(paths.map((path) => path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1)))];
+}
+
+export function changeBatchSelection(
+  current: ReadonlySet<string>, ids: readonly string[], checked: boolean,
+): string[] {
+  const next = new Set(current);
+  for (const id of ids) {
+    if (checked) next.add(id);
+    else next.delete(id);
+  }
+  return [...next];
+}
 export type BatchJobPhase = Exclude<BatchItemPhase, "voice" | "complete"> | "completed";
 export type BatchRunState = "idle" | "running" | "stopping" | "interrupted" | "complete";
 

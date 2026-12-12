@@ -4,8 +4,8 @@
  * See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useState, type CSSProperties } from "react";
-import { AlertIcon, ChevronIcon, FolderIcon, RefreshIcon } from "../icons";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { AlertIcon, CheckIcon, ChevronIcon, FolderIcon, RefreshIcon } from "../icons";
 import type { TextDictionary } from "../i18n";
 import { fileName, formatDuration } from "../displayFormat";
 import type { InventorySimulatorItem } from "../inventorySimulator";
@@ -24,15 +24,15 @@ import {
   type ReplayRetentionOrders,
 } from "../replayRetention";
 import type { ConversionSummary, DemoLibraryEntry, Language, ManifestArchive, ManifestArchiveRound, PlayerSummary } from "../types";
-import { displayMap, mapArtworkStyle } from "./MapArtwork";
+import { displayMap, MapArtwork, mapArtworkStyle, mapChipName } from "./MapArtwork";
 import { useArchiveTeamAvatar } from "./archiveTeamAvatar";
 import type { PlaybackPresetOptions } from "../playbackCommand";
 import { playbackResultText, type PlaybackResult } from "../playbackResult";
 import { PlaybackCommandBuilder } from "./PlaybackCommandBuilder";
 import { PlayerAnalysisWorkspace, type PlayerAnalysisTeam } from "./PlayerAnalysisWorkspace";
-import { RosterTeam } from "./PlayerRoster";
+import { buildRosterTable, RosterTeam } from "./PlayerRoster";
 import type { PlayerSelection } from "../librarySession";
-import { SteamAvatar, teamRepresentative, useSteamProfiles } from "./SteamProfile";
+import { SteamAvatar, teamAvatarName, teamRepresentative, useSteamProfiles } from "./SteamProfile";
 import type { CommandMode, CopyTarget } from "./TaskViews";
 import { WorkspaceBackButton } from "./WorkspaceBackButton";
 
@@ -79,11 +79,6 @@ function formatDate(value: number | null | undefined): string {
     month: "short",
     day: "numeric",
   }).format(new Date(value));
-}
-
-function mapChipName(map: string): string {
-  const name = displayMap(map);
-  return name.charAt(0) + name.slice(1).toLocaleLowerCase();
 }
 
 function platformName(value: string): string {
@@ -293,12 +288,7 @@ export default function ArchiveWorkspace({
       ? words.firstHalfSummary.replace("{side}", label).replace("{score}", String(score))
       : openingLabel(side);
   };
-  const mvpLeader = Math.max(0, ...rosterPlayers.map((player) => player.mvps ?? 0)) || null;
-  const adrMax = Math.max(0, ...rosterPlayers.map((player) => {
-    const rounds = player.details?.statsRounds ?? matchRounds;
-    const damage = player.details?.totalDamage;
-    return damage != null && rounds ? damage / rounds : 0;
-  })) || null;
+  const rosterTable = useMemo(() => buildRosterTable(archive.players, matchRounds, words), [archive.players, matchRounds, words]);
   const halfTitle = (group: RoundHalfGroup): string => {
     if (group.kind === "first") return words.firstHalf;
     if (group.kind === "second") return words.secondHalf;
@@ -336,12 +326,15 @@ export default function ArchiveWorkspace({
     ...(unassignedRoster.length > 0 ? [{ id: "unknown", name: words.unassignedPlayers, players: unassignedRoster }] : []),
   ];
 
+  const roundsByNumber = new Map(archive.rounds.map((round) => [round.round, round]));
+  const playableIndexByNumber = new Map(playableRounds.map((round, index) => [round.round, index]));
+  const winners = new Map(archive.roundOutcomes?.map((outcome) => [outcome.round, outcome.winnerTeam]));
   const renderRoundOption = (round: ManifestArchiveRound) => {
     const active = selected?.round === round.round;
-    const winner = round.notice?.rolledBack ? undefined : archive.roundOutcomes?.find((outcome) => outcome.round === (round.notice?.matchRound ?? round.round))?.winnerTeam;
+    const winner = round.notice?.rolledBack ? undefined : winners.get(round.notice?.matchRound ?? round.round);
     const hasWinner = winner === "a" || winner === "b";
     const stableScore = roundStableScore(round, baseTeamARoster, baseTeamBRoster, teamAName, teamBName);
-    const playableIndex = playableRounds.findIndex((item) => item.round === round.round);
+    const playableIndex = playableIndexByNumber.get(round.round) ?? -1;
     const continuation = effectiveCommandMode === "sequence"
       && round.available
       && selectedIndex >= 0
@@ -349,45 +342,47 @@ export default function ArchiveWorkspace({
       && playableIndex < selectedIndex + sequenceCount;
     const incomplete = round.available && expectedPlayers > 0 && round.files < expectedPlayers;
     const partialText = words.partialRoutes.replace("{count}", String(round.files)).replace("{total}", String(expectedPlayers));
+    const warning = [roundNoticeText(round.notice, words), incomplete ? partialText : null].filter(Boolean).join(" · ");
     const stateLabel = active
       ? words.playbackStart
       : continuation
         ? words.inPlaybackRange
         : round.available ? "" : words.unavailable;
 
+    const description = [
+      `R${round.notice?.matchRound ?? round.round}`, formatDuration(round.durationSeconds), stateLabel,
+      round.pistolRound ? words.pistolRound : null, warning,
+      stableScore ? `${teamAName} ${stableScore[0]} : ${stableScore[1]} ${teamBName}` : hasWinner ? (winner === "a" ? teamAName : teamBName) : null,
+    ].filter(Boolean).join(" · ");
     return (
       <button
         className={[
           "archive-round-option",
           active ? "is-start" : "",
+          round.pistolRound ? "is-pistol" : "",
           continuation ? "is-continuation" : "",
           round.available ? "" : "is-unavailable",
         ].filter(Boolean).join(" ")}
         type="button"
         aria-pressed={active}
-        aria-label={`R${round.round}${stateLabel ? ` · ${stateLabel}` : ""}`}
-        title={stableScore ? `${teamAName} ${stableScore[0]} : ${stableScore[1]} ${teamBName}` : undefined}
+        aria-label={description}
+        title={description}
         disabled={!round.available}
         key={round.round}
         onClick={() => onSelectRound(round.round)}
       >
         <span className="archive-round-number">R{round.notice?.matchRound ?? round.round}</span>
-        {roundNoticeText(round.notice, words) && <small>{roundNoticeText(round.notice, words)}</small>}
         {hasWinner ? (
           <span className="archive-round-result" aria-label={winner === "a" ? teamAName : teamBName}>
             <i className={winner === "a" ? "is-winner-a" : ""} />
             <i className={winner === "b" ? "is-winner-b" : ""} />
           </span>
-        ) : (
-          <span className="archive-round-score" title={stableScore ? `${teamAName} / ${teamBName}` : undefined}>
-            {stableScore ? <><b>{stableScore[0]}</b><i>:</i><b>{stableScore[1]}</b></> : "— : —"}
+        ) : stableScore ? (
+          <span className="archive-round-score" title={`${teamAName} / ${teamBName}`}>
+            <b>{stableScore[0]}</b><i>:</i><b>{stableScore[1]}</b>
           </span>
-        )}
-        <span className="archive-round-meta">
-          <b>{formatDuration(round.durationSeconds)}</b>
-          {round.pistolRound ? <small title={words.pistolRound}>{words.pistolRoundShort}</small> : null}
-          {incomplete ? <small className="is-warning" title={partialText}>{round.files}/{expectedPlayers}</small> : null}
-        </span>
+        ) : null}
+        {warning ? <AlertIcon size={14} /> : null}
       </button>
     );
   };
@@ -460,7 +455,7 @@ export default function ArchiveWorkspace({
         <div className="archive-toolbar-actions">
           <button type="button" className="secondary-button" aria-pressed={played}
             title={played ? words.clearDemoPlayed : words.markDemoPlayed} onClick={() => onSetPlayed(!played)}>
-            {played ? words.demoPlayed : words.demoNotPlayed}
+            {played ? <><CheckIcon size={16} />{words.demoPlayed}</> : words.demoNotPlayed}
           </button>
           {!busy ? (
             <details className="archive-actions-menu">
@@ -481,11 +476,12 @@ export default function ArchiveWorkspace({
       </header>
 
       <section className="archive-match-hero">
+        <MapArtwork map={archive.map} className="archive-match-art" loading="eager" />
         <div className="archive-match-summary">
           <div className={`archive-scoreboard is-${archive.score?.status || "unknown"}`}>
             <div className="archive-score-team is-team-a">
               <div className="archive-team-label"><strong title={teamAName}>{teamAName}</strong>{firstHalfLine("a", teamAOpeningSide) ? <small>{firstHalfLine("a", teamAOpeningSide)}</small> : null}</div>
-              {teamARepresentative ? <SteamAvatar overrideUrl={teamAArchiveAvatar} profile={steamProfiles.get(teamARepresentative.steamId)} fallbackName={teamARepresentative.name} playerColor={teamARepresentative.playerColor} size="hero" /> : null}
+              {teamARepresentative ? <SteamAvatar overrideUrl={teamAArchiveAvatar} profile={steamProfiles.get(teamARepresentative.steamId)} fallbackName={teamAvatarName(teamAName)} playerColor={teamARepresentative.playerColor} size="hero" /> : null}
             </div>
             <div className="archive-scoreline" title={archive.score?.status === "snapshot" ? words.archiveScoreSnapshot : archive.score?.status === "completed" ? words.completedScore : undefined} aria-label={archive.score ? `${teamAName} ${archive.score.teamA.score} : ${archive.score.teamB.score} ${teamBName}` : words.scoreUnavailable}>
               <span className="archive-score-numbers">
@@ -495,19 +491,19 @@ export default function ArchiveWorkspace({
                     <i>:</i>
                     <b className={archive.score.teamB.score < archive.score.teamA.score ? "is-losing" : undefined}>{archive.score.teamB.score}</b>
                   </>
-                ) : <em>— : —</em>}
+                ) : <em>{words.versusShort}</em>}
               </span>
               {archive.score?.status === "completed" ? <small>{words.scoreAtDemoEnd}</small> : null}
             </div>
             <div className="archive-score-team is-team-b">
-              {teamBRepresentative ? <SteamAvatar overrideUrl={teamBArchiveAvatar} profile={steamProfiles.get(teamBRepresentative.steamId)} fallbackName={teamBRepresentative.name} playerColor={teamBRepresentative.playerColor} size="hero" /> : null}
+              {teamBRepresentative ? <SteamAvatar overrideUrl={teamBArchiveAvatar} profile={steamProfiles.get(teamBRepresentative.steamId)} fallbackName={teamAvatarName(teamBName)} playerColor={teamBRepresentative.playerColor} size="hero" /> : null}
               <div className="archive-team-label"><strong title={teamBName}>{teamBName}</strong>{firstHalfLine("b", teamBOpeningSide) ? <small>{firstHalfLine("b", teamBOpeningSide)}</small> : null}</div>
             </div>
           </div>
           <dl className="archive-match-facts">
             <div><dt>{words.map}</dt><dd>{mapChipName(archive.map)}</dd></div>
-            <div><dt>{words.demoSource}</dt><dd>{archive.demoSource ? platformName(archive.demoSource.name) : "—"}</dd></div>
-            <div><dt>{words.demoFileTime}</dt><dd>{formatDate(archive.sourceModifiedAtMs)}</dd></div>
+            {archive.demoSource?.name ? <div><dt>{words.demoSource}</dt><dd>{platformName(archive.demoSource.name)}</dd></div> : null}
+            {archive.sourceModifiedAtMs ? <div><dt>{words.demoFileTime}</dt><dd>{formatDate(archive.sourceModifiedAtMs)}</dd></div> : null}
             <div><dt>{words.rounds} / {words.demoDuration}</dt><dd>{[words.archiveRoundsShort.replace("{count}", String(matchRounds ?? archive.rounds.length)), formatDuration(archive.durationSeconds)].filter(Boolean).join(" · ")}</dd></div>
             {halfScoreFact ? <div className="is-labeled"><dt>{words.halfScoreFact}</dt><dd>{halfScoreFact}</dd></div> : null}
           </dl>
@@ -516,47 +512,58 @@ export default function ArchiveWorkspace({
 
       <div className="archive-split-view">
         <div className="archive-detail-main">
-      {rosterPlayers.length > 0 ? (
-        <section className="archive-roster" aria-label={words.matchRoster}>
-          <div className="archive-roster-grid">
-            <RosterTeam teamId="a" name={teamAName} players={teamARoster} words={words} mvpLeader={mvpLeader} adrMax={adrMax} matchRounds={matchRounds} steamProfiles={steamProfiles} retentionPriority={canPrioritizeReplayRoster(teamASteamIds)} onSetPlayerPriority={(playerIndex, priority) => setRetentionPriority("a", playerIndex, priority)} onSelectPlayer={onSelectPlayer} onCopy={onCopy} onOpenExternal={onOpenExternal} />
-            <RosterTeam teamId="b" name={teamBName} players={teamBRoster} words={words} mvpLeader={mvpLeader} adrMax={adrMax} matchRounds={matchRounds} className="is-team-b" steamProfiles={steamProfiles} retentionPriority={canPrioritizeReplayRoster(teamBSteamIds)} onSetPlayerPriority={(playerIndex, priority) => setRetentionPriority("b", playerIndex, priority)} onSelectPlayer={onSelectPlayer} onCopy={onCopy} onOpenExternal={onOpenExternal} />
-            {unassignedRoster.length > 0 ? (
-              <RosterTeam teamId="unknown" name={words.unassignedPlayers} players={unassignedRoster} words={words} matchRounds={matchRounds} className="is-unassigned" steamProfiles={steamProfiles} onSelectPlayer={onSelectPlayer} onCopy={onCopy} onOpenExternal={onOpenExternal} />
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-
-        <section className="archive-round-pane" aria-label={words.roundTimeline}>
-          {archive.roundOutcomes?.some((outcome) => outcome.winnerTeam === "a" || outcome.winnerTeam === "b") ? (
-            <div className="archive-round-legend">
-              <span className="is-team-a" title={teamAName}>{teamAName}</span>
-              <span className="is-team-b" title={teamBName}>{teamBName}</span>
-            </div>
-          ) : null}
-
-          <div className="archive-round-groups" role="group" aria-label={words.choosePlaybackStart}>
-            {halfGroups.map((group) => {
-              const byRound = new Map(archive.rounds.map((round) => [round.round, round]));
-              return (
-                <div className={`archive-round-group is-${group.kind}`} aria-label={halfTitle(group) || undefined} style={{ "--round-count": group.rounds.length } as CSSProperties} key={`${group.kind}-${group.rounds[0]}`}>
-                  <div className="archive-round-list">
-                    {group.rounds.map((number) => byRound.get(number)).filter((round): round is ManifestArchiveRound => Boolean(round)).map(renderRoundOption)}
-                  </div>
-                </div>
-              );
-            })}
-            {archive.rounds.length === 0 ? (
-              <div className="archive-empty-state">
-                <AlertIcon size={18} />
-                <span>{words.noArchiveRounds}</span>
+          <section className="archive-round-pane" aria-label={words.roundTimeline}>
+            {archive.roundOutcomes?.some((outcome) => outcome.winnerTeam === "a" || outcome.winnerTeam === "b") ? (
+              <div className="archive-round-legend">
+                <span className="is-team-a" title={teamAName}>{teamAName}</span>
+                <span className="is-team-b" title={teamBName}>{teamBName}</span>
               </div>
             ) : null}
-          </div>
-        </section>
 
+            <div className="archive-round-groups" role="group" aria-label={words.choosePlaybackStart}>
+              {halfGroups.map((group) => (
+                  <div className={`archive-round-group is-${group.kind}`} aria-label={halfTitle(group) || undefined} style={{ "--round-count": group.rounds.length } as CSSProperties} key={`${group.kind}-${group.rounds[0]}`}>
+                    <div className="archive-round-list">
+                      {group.rounds.map((number) => roundsByNumber.get(number)).filter((round): round is ManifestArchiveRound => Boolean(round)).map(renderRoundOption)}
+                    </div>
+                  </div>
+              ))}
+              {archive.rounds.length === 0 ? (
+                <div className="archive-empty-state">
+                  <AlertIcon size={18} />
+                  <span>{words.noArchiveRounds}</span>
+                </div>
+              ) : null}
+            </div>
+          </section>
 
+          {rosterPlayers.length > 0 ? (
+            <section className="archive-roster" aria-label={words.matchRoster}>
+              <div className="archive-roster-grid">
+                {playerTeams.map(({ id, players, name }) => {
+                  if (!players.length) return null;
+                  const team = id === "a" || id === "b" ? id : null;
+                  return (
+                    <RosterTeam
+                      key={id}
+                      table={rosterTable}
+                      teamId={id}
+                      name={name}
+                      players={players}
+                      words={words}
+                      className={team === "b" ? "is-team-b" : !team ? "is-unassigned" : undefined}
+                      steamProfiles={steamProfiles}
+                      retentionPriority={!!team && canPrioritizeReplayRoster(team === "a" ? teamASteamIds : teamBSteamIds)}
+                      onSetPlayerPriority={team ? (index, priority) => setRetentionPriority(team, index, priority) : undefined}
+                      onSelectPlayer={onSelectPlayer}
+                      onCopy={onCopy}
+                      onOpenExternal={onOpenExternal}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
         </div>
 
         <aside className="archive-playback-pane" aria-label={words.playDemoCommand}>

@@ -4,11 +4,13 @@
  * See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { FolderIcon, RefreshIcon, SearchIcon, TrashIcon } from "../icons";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { FolderIcon, NoteIcon, RefreshIcon, TrashIcon } from "../icons";
 import type { TextDictionary } from "../i18n";
 import type { ActivityLogLevel, AppLogEntry, ServerDiagnostics } from "../types";
+import { SearchField } from "./SearchField";
 import { SelectControl } from "./SelectControl";
+import { SwitchControl } from "./SwitchControl";
 
 type LogFilter = "all" | ActivityLogLevel;
 export type ActivityLogRange = "today" | "sevenDays" | "all";
@@ -32,6 +34,18 @@ function formatLogTime(timestampMs: number): string {
   return `${part(date.getMonth() + 1)}-${part(date.getDate())} ${part(date.getHours())}:${part(date.getMinutes())}:${part(date.getSeconds())}`;
 }
 
+const LogEntry = memo(function LogEntry({ entry }: { entry: AppLogEntry }) {
+  const [firstLine, ...details] = entry.message.split("\n");
+  return (
+    <article className={`log-entry is-${entry.level}`}>
+      <time dateTime={new Date(entry.timestampMs).toISOString()}>{formatLogTime(entry.timestampMs)}</time>
+      <strong>{entry.level.toUpperCase()}</strong>
+      <span className="log-source" title={entry.source}>{entry.source.replace(/^server:/, "")}</span>
+      {details.length ? <details><summary>{firstLine}</summary><pre>{details.join("\n")}</pre></details> : <p>{firstLine}</p>}
+    </article>
+  );
+});
+
 export function LogsWorkspace({ words, entries, diagnostics, transportError, loading, range,
   onRangeChange, onRefresh, onOpenFolder, onClear }: LogsWorkspaceProps) {
   const [level, setLevel] = useState<LogFilter>("all");
@@ -40,11 +54,13 @@ export function LogsWorkspace({ words, entries, diagnostics, transportError, loa
   const [following, setFollowing] = useState(true);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const errors = [transportError, diagnostics?.logError].filter(Boolean);
+  const search = useDeferredValue(query.trim().toLocaleLowerCase());
   const filtered = useMemo(() => entries.filter((entry) => {
     if (level !== "all" && entry.level !== level) return false;
     if (source !== "all" && entry.source.startsWith("server:") !== (source === "server")) return false;
-    return `${entry.source} ${entry.message}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
-  }), [entries, level, query, source]);
+    return !search || `${entry.source} ${entry.message}`.toLocaleLowerCase().includes(search);
+  }), [entries, level, search, source]);
+  const rows = useMemo(() => filtered.map(entry => <LogEntry key={entry.id} entry={entry} />), [filtered]);
   useEffect(() => {
     if (following && scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [filtered, following]);
@@ -56,20 +72,17 @@ export function LogsWorkspace({ words, entries, diagnostics, transportError, loa
       </div>
 
       <div className="logs-toolbar">
-        <SelectControl value={range} label={words.logsRange} options={[
+        <SelectControl value={range} highlighted={range !== "today"} label={words.logsRange} options={[
           { value: "today", label: words.logsRangeToday }, { value: "sevenDays", label: words.logsRangeSevenDays }, { value: "all", label: words.logsRangeAll },
         ]} onChange={(value) => onRangeChange(value as ActivityLogRange)} />
-        <SelectControl value={level} label={words.logsFilter} options={[
+        <SelectControl value={level} highlighted={level !== "all"} label={words.logsFilter} options={[
           { value: "all", label: words.logsLevelAll }, { value: "debug", label: "DEBUG" }, { value: "info", label: "INFO" },
           { value: "warn", label: "WARN" }, { value: "error", label: "ERROR" },
         ]} onChange={(value) => setLevel(value as LogFilter)} />
-        <SelectControl value={source} label={words.logsSource} options={[
+        <SelectControl value={source} highlighted={source !== "all"} label={words.logsSource} options={[
           { value: "all", label: words.logsSourceAll }, { value: "gui", label: words.logsSourceGui }, { value: "server", label: words.logsSourceServer },
         ]} onChange={setSource} />
-        <label className="logs-search">
-          <SearchIcon size={16} />
-          <input aria-label={words.logsSearchPlaceholder} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={words.logsSearchPlaceholder} />
-        </label>
+        <SearchField value={query} placeholder={words.logsSearchPlaceholder} clearLabel={words.clearSearch} onChange={setQuery} />
         <div className="logs-toolbar-actions">
           <button className="icon-button" type="button" onClick={onOpenFolder} aria-label={words.logsOpenFolder} title={words.logsOpenFolder}><FolderIcon size={16} /></button>
           <button className="icon-button" type="button" disabled={loading} onClick={onRefresh} aria-label={words.logsRefresh} title={words.logsRefresh}><RefreshIcon className={loading ? "release-spin" : undefined} size={16} /></button>
@@ -81,21 +94,12 @@ export function LogsWorkspace({ words, entries, diagnostics, transportError, loa
         const node = event.currentTarget;
         setFollowing(node.scrollHeight - node.scrollTop - node.clientHeight < 24);
       }}>
-        {filtered.length ? filtered.map((entry) => {
-          const [firstLine, ...details] = entry.message.split("\n");
-          return (
-            <article className={`log-entry is-${entry.level}`} key={entry.id}>
-              <time dateTime={new Date(entry.timestampMs).toISOString()}>{formatLogTime(entry.timestampMs)}</time>
-              <strong>{entry.level.toUpperCase()}</strong>
-              <span className="log-source" title={entry.source}>{entry.source.replace(/^server:/, "")}</span>
-              {details.length ? <details><summary>{firstLine}</summary><pre>{details.join("\n")}</pre></details> : <p>{firstLine}</p>}
-            </article>
-          );
-        }) : <div className="logs-empty">{words.logsEmpty}</div>}
+        {rows.length ? rows : <div className="logs-empty"><NoteIcon size={34} />{words.logsEmpty}</div>}
       </div>
       <footer className="logs-footer">
         <span title={diagnostics?.logPath || undefined}>{diagnostics?.logPath || words.logsNoServerFile}</span>
-        <button type="button" className="text-button" aria-pressed={following} onClick={() => setFollowing(!following)}>{following ? "✓ " : ""}{words.logsFollow}</button>
+        <label htmlFor="logs-follow">{words.logsFollow}</label>
+        <SwitchControl id="logs-follow" checked={following} label={words.logsFollow} onChange={setFollowing} />
       </footer>
     </section>
   );

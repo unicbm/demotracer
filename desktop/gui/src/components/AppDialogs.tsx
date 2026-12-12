@@ -234,15 +234,17 @@ interface DuplicateDemoDialogProps {
   initialFocusRef: RefObject<HTMLButtonElement | null>;
   onDismiss: () => void;
   onAnalyzeAgain: (conflict: DuplicateDemoConflictState) => void;
+  onSkipExisting: () => void;
   onOpenExisting: (manifestPath: string) => void;
 }
 
-export function DuplicateDemoDialog({ words, conflict, initialFocusRef, onDismiss, onAnalyzeAgain, onOpenExisting }: DuplicateDemoDialogProps) {
+export function DuplicateDemoDialog({ words, conflict, initialFocusRef, onDismiss, onAnalyzeAgain, onOpenExisting, onSkipExisting }: DuplicateDemoDialogProps) {
   const existing = conflict.primary.matches[0];
+  const newCount = conflict.batch ? conflict.batch.selections.length - conflict.batch.replaceSourceIds.length : 0;
   return (
     <DialogPrimitive labelledBy="duplicate-demo-title" describedBy="duplicate-demo-description" onDismiss={onDismiss} initialFocusRef={initialFocusRef} dismissOnScrimClick={false}>
       <header className="dialog-header">
-        <h2 id="duplicate-demo-title">{words.duplicateDemoTitle}</h2>
+        <h2 id="duplicate-demo-title">{conflict.batch ? words.duplicateBatchTitle : words.duplicateDemoTitle}</h2>
         <button className="icon-button" type="button" onClick={onDismiss} aria-label={words.close}><CloseIcon size={16} /></button>
       </header>
       <p id="duplicate-demo-description" className="dialog-description">
@@ -253,15 +255,17 @@ export function DuplicateDemoDialog({ words, conflict, initialFocusRef, onDismis
           ? ` ${words.duplicateDemoMatchCount.replace("{count}", String(conflict.primary.matches.length))}`
           : ""}
       </p>
-      <strong className="dialog-target-name">{existing.displayName || fileName(existing.root) || existing.demoId}</strong>
-      <code className="dialog-path">{existing.root}</code>
+      {!newCount ? <>
+        <strong className="dialog-target-name">{existing.displayName || fileName(existing.root) || existing.demoId}</strong>
+        <code className="dialog-path">{existing.root}</code>
+      </> : null}
       <footer className="dialog-actions three-actions">
         <button className="secondary-button" type="button" onClick={onDismiss}>{words.cancel}</button>
         <button className={conflict.batch ? "danger-button" : "secondary-button"} type="button" onClick={() => onAnalyzeAgain(conflict)}>
           {conflict.batch ? words.analyzeBatchAgain.replace("{count}", String(conflict.batch.selections.length)) : words.analyzeAgain}
         </button>
-        <button ref={initialFocusRef} className="primary-button" type="button" onClick={() => onOpenExisting(existing.manifestPath)}>
-          {words.openExistingArchive}<ArrowIcon size={15} />
+        <button ref={initialFocusRef} className="primary-button" type="button" onClick={newCount ? onSkipExisting : () => onOpenExisting(existing.manifestPath)}>
+          {newCount ? words.importNewOnly.replace("{count}", String(newCount)) : words.openExistingArchive}<ArrowIcon size={15} />
         </button>
       </footer>
     </DialogPrimitive>

@@ -53,6 +53,11 @@ export function displayMap(map: string): string {
   return (value || "unknown").toUpperCase();
 }
 
+export function mapChipName(map: string): string {
+  const name = displayMap(map);
+  return name.charAt(0) + name.slice(1).toLocaleLowerCase();
+}
+
 export function mapArtworkStyle(map: string): CSSProperties {
   const visual = MAP_VISUALS[mapSlug(map)] ?? FALLBACK_VISUAL;
   return {

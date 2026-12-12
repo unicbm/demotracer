@@ -5,6 +5,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 .logs-workspace {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
@@ -28,38 +29,28 @@
 
 .logs-toolbar {
   display: grid;
-  grid-template-columns: 120px 105px 115px minmax(120px, 1fr) auto;
+  grid-template-columns: 10em 8em 10em minmax(0, 1fr) auto;
   gap: var(--space-2);
   align-items: center;
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--divider);
 }
 .logs-toolbar .app-select { width: 100%; min-width: 0; }
-.logs-toolbar .app-select input { min-height: 34px; height: 34px; font-weight: var(--weight-regular); }
-.logs-search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 34px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--divider-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  color: var(--text-tertiary);
-}
-.logs-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary); font-size: var(--type-support); }
 .logs-toolbar-actions { display: flex; gap: 2px; }
-.logs-toolbar-actions .icon-button { width: 30px; min-width: 30px; min-height: 30px; padding: 0; background: transparent; border-color: transparent; }
+.logs-toolbar-actions .icon-button { padding: 0; background: transparent; border-color: transparent; }
+.logs-toolbar-actions .icon-button:hover:not(:disabled) { color: var(--accent-text); background: var(--accent-soft); }
 .logs-scroll { min-height: 0; overflow: auto; scrollbar-width: thin; }
 .log-entry {
   display: grid;
-  grid-template-columns: 125px 46px 130px minmax(0, 1fr);
+  grid-template-columns: 9em 3.6em 9em minmax(0, 1fr);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1.45em;
   align-items: baseline;
   gap: var(--space-2);
   padding: 6px 0;
   border-bottom: 0;
   font-size: var(--type-support);
-  line-height: 20px;
+  line-height: 1.45;
 }
 .log-entry:hover { background: var(--hover-row); }
 .log-entry time { color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
@@ -72,11 +63,20 @@
 .log-entry details { min-width: 0; }
 .log-entry summary { cursor: pointer; overflow-wrap: anywhere; }
 .log-entry pre { color: var(--text-secondary); padding-top: var(--space-2); user-select: text; }
-.logs-empty { display: grid; min-height: 180px; place-items: center; color: var(--text-tertiary); }
-.logs-footer { min-height: 32px; border-top: 1px solid var(--divider); }
+.logs-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-3);
+  color: var(--text-tertiary);
+}
+.logs-empty svg { color: var(--accent-text); }
+.logs-footer { min-height: 40px; padding-top: var(--space-2); border-top: 1px solid var(--divider); }
 .logs-footer > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.logs-footer button { flex: none; font-size: inherit; }
-@media (max-width: 900px) {
-  .logs-toolbar { grid-template-columns: 105px 90px 105px minmax(100px, 1fr) auto; }
-  .log-entry { grid-template-columns: 125px 46px 95px minmax(0, 1fr); }
+.logs-footer label { flex: none; margin-left: auto; cursor: pointer; color: var(--text-secondary); }
+@container (width < 56em) {
+  .logs-toolbar { grid-template-columns: 1fr .8fr 1fr auto; }
+  .logs-toolbar .workspace-search { grid-row: 1; grid-column: 1 / -1; }
+  .log-entry { grid-template-columns: 9em 3.6em 6em minmax(0, 1fr); }
 }

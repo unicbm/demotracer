@@ -67,6 +67,13 @@ function archive(): ManifestArchive {
 }
 
 describe("library workspace session", () => {
+  it("returns from the batch page without interrupting another workspace", () => {
+    const batch = libraryWorkspaceReducer(EMPTY_LIBRARY_WORKSPACE, { type: "navigate", section: "batch" });
+    const settings = libraryWorkspaceReducer(batch, { type: "navigate", section: "settings" });
+    assert.equal(libraryWorkspaceReducer(batch, { type: "batchFinished" }).activeSection, "library");
+    assert.equal(libraryWorkspaceReducer(settings, { type: "batchFinished" }), settings);
+  });
+
   it("does not repeat a demo filename that only differs by the .dem suffix", () => {
     assert.equal(
       buildArchiveSessionMeta(

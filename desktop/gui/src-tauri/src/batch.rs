@@ -22,8 +22,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 
 const BATCH_SCHEMA_VERSION: u32 = 2;
-pub(crate) const MAX_BATCH_ITEMS: usize = 8;
-const MAX_PERSISTED_BATCHES: usize = 100;
+pub(crate) const MAX_BATCH_ITEMS: usize = 1024;
 
 static NEXT_BATCH_NONCE: AtomicU64 = AtomicU64::new(1);
 #[cfg(test)]
@@ -189,7 +188,7 @@ impl Default for BatchConversionSettingsDto {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StartBatchImportRequest {
-    pub source_root: String,
+    pub source_roots: Vec<String>,
     pub library_root: String,
     pub demo_paths: Vec<String>,
     /// Existing archives are replaced only for these explicitly confirmed source demos.
@@ -365,7 +364,7 @@ pub(crate) struct BatchListDto {
 pub(crate) enum BatchEvent {
     Started {
         batch_id: String,
-        total: usize,
+        ledger: Box<BatchLedgerDto>,
     },
     ItemPhase {
         batch_id: String,
@@ -490,10 +489,14 @@ pub(crate) async fn start_batch_import(
     app_state: State<'_, AppState>,
 ) -> CommandResult<BatchLedgerDto> {
     let _busy = app_state.acquire_busy()?;
-    let ledger = build_batch_ledger(&request)?;
-    let path = batch_ledger_path(&app, &ledger.batch_id)?;
-    persist_ledger_atomic(&path, &ledger)?;
-    let runtime = Arc::new(BatchRuntime::from_ledger(path, ledger));
+    let runtime = tauri::async_runtime::spawn_blocking(move || {
+        let ledger = build_batch_ledger(&request)?;
+        let path = batch_ledger_path(&app, &ledger.batch_id)?;
+        persist_ledger_atomic(&path, &ledger)?;
+        Ok::<_, CommandErrorDto>(Arc::new(BatchRuntime::from_ledger(path, ledger)))
+    })
+    .await
+    .map_err(|error| CommandErrorDto::new("batch_worker_failed", error.to_string()))??;
     state.insert_runtime(runtime.clone())?;
     run_runtime_async(runtime, events, None).await
 }
@@ -543,9 +546,15 @@ pub(crate) fn read_batch_import(
 }
 
 #[tauri::command]
-pub(crate) fn list_batch_imports(app: AppHandle) -> CommandResult<BatchListDto> {
+pub(crate) async fn list_batch_imports(app: AppHandle) -> CommandResult<BatchListDto> {
     let directory = batch_ledger_directory(&app)?;
-    let mut ledgers = Vec::new();
+    tauri::async_runtime::spawn_blocking(move || restorable_batch(&directory))
+        .await
+        .map_err(|error| CommandErrorDto::new("batch_worker_failed", error.to_string()))?
+}
+
+fn restorable_batch(directory: &Path) -> CommandResult<BatchListDto> {
+    let mut latest: Option<BatchLedgerDto> = None;
     let entries = fs::read_dir(&directory).map_err(|error| {
         CommandErrorDto::at_path("batch_list_failed", error.to_string(), &directory)
     })?;
@@ -567,15 +576,23 @@ pub(crate) fn list_batch_imports(app: AppHandle) -> CommandResult<BatchListDto> 
         } else {
             continue;
         };
-        if let Ok(ledger) = load_ledger_with_recovery(&primary_path) {
-            if seen.insert(ledger.batch_id.clone()) {
-                ledgers.push(ledger);
+        if seen.insert(primary_path.clone()) {
+            if let Ok(ledger) = load_ledger_with_recovery(&primary_path) {
+                if !matches!(
+                    ledger.status,
+                    BatchStatusDto::Completed | BatchStatusDto::CompletedWithErrors
+                ) && latest
+                    .as_ref()
+                    .is_none_or(|prior| ledger.updated_at_ms > prior.updated_at_ms)
+                {
+                    latest = Some(ledger);
+                }
             }
         }
     }
-    ledgers.sort_by(|left, right| right.updated_at_ms.cmp(&left.updated_at_ms));
-    ledgers.truncate(MAX_PERSISTED_BATCHES);
-    Ok(BatchListDto { batches: ledgers })
+    Ok(BatchListDto {
+        batches: latest.into_iter().collect(),
+    })
 }
 
 #[tauri::command]
@@ -617,13 +634,17 @@ fn build_batch_ledger(request: &StartBatchImportRequest) -> CommandResult<BatchL
             "Select at least one demo for batch import.",
         ));
     }
-    let source_root = validate_source_root(Path::new(request.source_root.trim()))?;
+    let source_roots = request
+        .source_roots
+        .iter()
+        .map(|root| validate_source_root(Path::new(root.trim())))
+        .collect::<CommandResult<BTreeSet<_>>>()?;
     let library_root =
         super::canonical_normal_library_root(Path::new(request.library_root.trim()))?;
     let mut canonical_paths = Vec::new();
     let mut seen = BTreeSet::new();
     for value in &request.demo_paths {
-        let path = validate_batch_demo_path(&source_root, Path::new(value.trim()))?;
+        let path = validate_batch_demo_path(&source_roots, Path::new(value.trim()))?;
         let key = normalized_path_key(&path);
         if seen.insert(key) {
             canonical_paths.push(path);
@@ -635,7 +656,7 @@ fn build_batch_ledger(request: &StartBatchImportRequest) -> CommandResult<BatchL
         .collect::<BTreeSet<_>>();
     let mut replace_paths = BTreeSet::new();
     for value in &request.replace_demo_paths {
-        let path = validate_batch_demo_path(&source_root, Path::new(value.trim()))?;
+        let path = validate_batch_demo_path(&source_roots, Path::new(value.trim()))?;
         let key = normalized_path_key(&path);
         if !selected_paths.contains(&key) {
             return Err(CommandErrorDto::at_path(
@@ -651,7 +672,7 @@ fn build_batch_ledger(request: &StartBatchImportRequest) -> CommandResult<BatchL
         .map_err(|error| CommandErrorDto::from_core("demo_source_group_failed", error))?;
     for source in &mut sources {
         for part in &mut source.parts {
-            part.path = validate_batch_demo_path(&source_root, &part.path)?;
+            part.path = validate_batch_demo_path(&source_roots, &part.path)?;
         }
     }
     if sources.is_empty() {
@@ -669,6 +690,13 @@ fn build_batch_ledger(request: &StartBatchImportRequest) -> CommandResult<BatchL
 
     let now = unix_time_ms(SystemTime::now());
     let batch_id = new_batch_id(now);
+    // A mixed selection (e.g. a ZIP cache and another drive) has no shared root.
+    // Resume always uses the validated absolute paths stored on each item.
+    let source_root = if source_roots.len() == 1 {
+        source_roots.first().unwrap().as_path()
+    } else {
+        Path::new("")
+    };
     let mut items = Vec::with_capacity(sources.len());
     for (index, source) in sources.into_iter().enumerate() {
         let path = source.primary_path();
@@ -695,7 +723,7 @@ fn build_batch_ledger(request: &StartBatchImportRequest) -> CommandResult<BatchL
             .metadata()
             .map_err(|error| CommandErrorDto::from_core("batch_demo_inspect_failed", error))?;
         let relative_path = path
-            .strip_prefix(&source_root)
+            .strip_prefix(source_root)
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('\\', "/");
@@ -808,20 +836,20 @@ fn run_batch_runtime(
         }
         *runtime.lock_ledger()? = ledger;
     }
-    let (batch_id, total) = runtime.update(|ledger| {
+    let batch_id = runtime.update(|ledger| {
         ledger.cancel_requested = runtime.cancel_requested.load(Ordering::Acquire);
         ledger.status = if ledger.cancel_requested {
             BatchStatusDto::Stopping
         } else {
             BatchStatusDto::Running
         };
-        Ok((ledger.batch_id.clone(), ledger.items.len()))
+        Ok(ledger.batch_id.clone())
     })?;
     emit_batch(
         &events,
         BatchEvent::Started {
             batch_id: batch_id.clone(),
-            total,
+            ledger: Box::new(runtime.snapshot()?),
         },
     );
 
@@ -832,7 +860,7 @@ fn run_batch_runtime(
         if runtime.cancel_requested.load(Ordering::Acquire) {
             break;
         }
-        let _ = process_batch_item(runtime.clone(), &events, &item_id);
+        process_batch_item(runtime.clone(), &events, &item_id)?;
     }
 
     finish_batch_runtime(&runtime, &events)
@@ -932,11 +960,12 @@ fn process_batch_item(
     let sink_batch_id = batch_id.clone();
     let sink_item_id = item_id.to_string();
     let sink: Arc<dyn Fn(TaskEvent) + Send + Sync> = Arc::new(move |task| {
-        let phase = match &task {
-            TaskEvent::Phase { phase } => Some(batch_phase_from_task(*phase)),
-            _ => None,
-        };
-        if let Some(phase) = phase {
+        if let TaskEvent::Phase { phase } = &task {
+            let phase = batch_phase_from_task(*phase);
+            // Only ItemCompleted, after the checkpoint is saved, marks an import complete.
+            if phase == BatchItemPhaseDto::Complete {
+                return;
+            }
             let _ = update_item_phase(&sink_runtime, &sink_item_id, phase);
             emit_batch(
                 &sink_events,
@@ -946,6 +975,7 @@ fn process_batch_item(
                     phase,
                 },
             );
+            return;
         }
         emit_batch(
             &sink_events,
@@ -1121,13 +1151,13 @@ fn update_item_phase(
     item_id: &str,
     phase: BatchItemPhaseDto,
 ) -> CommandResult<()> {
-    runtime.update(|ledger| {
-        let item = find_item_mut(ledger, item_id)?;
-        if item.status == BatchItemStatusDto::Running && item.phase != phase {
-            item.phase = phase;
-        }
-        Ok(())
-    })
+    // Resume restarts any running item. Only item boundaries need a durable checkpoint.
+    let mut ledger = runtime.lock_ledger()?;
+    let item = find_item_mut(&mut ledger, item_id)?;
+    if item.status == BatchItemStatusDto::Running {
+        item.phase = phase;
+    }
+    Ok(())
 }
 
 fn batch_phase_from_task(phase: TaskPhase) -> BatchItemPhaseDto {
@@ -1228,7 +1258,10 @@ fn validate_source_root(path: &Path) -> CommandResult<PathBuf> {
     })
 }
 
-fn validate_batch_demo_path(source_root: &Path, path: &Path) -> CommandResult<PathBuf> {
+fn validate_batch_demo_path(
+    source_roots: &BTreeSet<PathBuf>,
+    path: &Path,
+) -> CommandResult<PathBuf> {
     if !is_supported_demo_path(path) {
         return Err(CommandErrorDto::at_path(
             "batch_demo_invalid",
@@ -1247,7 +1280,10 @@ fn validate_batch_demo_path(source_root: &Path, path: &Path) -> CommandResult<Pa
     }
     let canonical = super::canonicalize_public_path(path)
         .map_err(|error| CommandErrorDto::at_path("batch_demo_invalid", error.to_string(), path))?;
-    if !canonical.starts_with(source_root) || canonical == source_root {
+    if !canonical
+        .parent()
+        .is_some_and(|parent| source_roots.contains(parent))
+    {
         return Err(CommandErrorDto::at_path(
             "batch_demo_outside_root",
             "The selected demo resolves outside the scanned folder.",
@@ -1335,7 +1371,7 @@ fn persist_ledger_atomic(path: &Path, ledger: &BatchLedgerDto) -> CommandResult<
     fs::create_dir_all(parent).map_err(|error| {
         CommandErrorDto::at_path("batch_persist_failed", error.to_string(), parent)
     })?;
-    let bytes = serde_json::to_vec_pretty(ledger)
+    let bytes = serde_json::to_vec(ledger)
         .map_err(|error| CommandErrorDto::new("batch_serialize_failed", error.to_string()))?;
     crate::atomic_file::write(path, &bytes).map_err(|error| {
         CommandErrorDto::at_path("batch_persist_failed", error.to_string(), path)
@@ -1772,6 +1808,46 @@ mod tests {
     }
 
     #[test]
+    fn mixed_sources_stay_within_selected_folders_and_resume_after_reload() {
+        let root = test_directory("mixed-folders");
+        let archive = root.join("archive");
+        let library = root.join("library");
+        fs::create_dir(&archive).unwrap();
+        fs::create_dir(&library).unwrap();
+        let mut request = StartBatchImportRequest {
+            source_roots: vec![root.display().to_string()],
+            library_root: library.display().to_string(),
+            demo_paths: vec![],
+            replace_demo_paths: vec![],
+            settings: BatchConversionSettingsDto::default(),
+        };
+        for i in 0..32 {
+            let file = if i % 2 == 0 { &root } else { &archive }.join(format!("game{i}.dem"));
+            fs::write(&file, b"demo").unwrap();
+            request.demo_paths.push(file.display().to_string());
+        }
+        assert_eq!(
+            build_batch_ledger(&request).unwrap_err().code,
+            "batch_demo_outside_root"
+        );
+        request.source_roots.push(archive.display().to_string());
+        let ledger = build_batch_ledger(&request).unwrap();
+        let path = root.join("batch-mixed.json");
+        persist_ledger_atomic(&path, &ledger).unwrap();
+        let mut completed = sample_ledger();
+        completed.status = BatchStatusDto::Completed;
+        persist_ledger_atomic(&root.join("done.json"), &completed).unwrap();
+        let restored = restorable_batch(&root).unwrap().batches;
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].items.len(), 32);
+        assert!(restored[0]
+            .items
+            .iter()
+            .all(|item| Path::new(&item.source_path).is_file()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn batch_replacement_is_limited_to_explicitly_confirmed_demos() {
         let root = test_directory("replace-selected");
         let library = root.join("library");
@@ -1781,7 +1857,7 @@ mod tests {
         fs::write(&first, b"first").unwrap();
         fs::write(&second, b"second").unwrap();
         let request = StartBatchImportRequest {
-            source_root: root.display().to_string(),
+            source_roots: vec![root.display().to_string()],
             library_root: library.display().to_string(),
             demo_paths: vec![first.display().to_string(), second.display().to_string()],
             replace_demo_paths: vec![second.display().to_string()],
@@ -1827,7 +1903,7 @@ mod tests {
         fs::write(&selected, b"selected").unwrap();
         fs::write(&unselected, b"unselected").unwrap();
         let request = StartBatchImportRequest {
-            source_root: root.display().to_string(),
+            source_roots: vec![root.display().to_string()],
             library_root: library.display().to_string(),
             demo_paths: vec![selected.display().to_string()],
             replace_demo_paths: vec![unselected.display().to_string()],

@@ -9,12 +9,20 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
+  memo,
+  useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
-import { AlertIcon, ArrowIcon, ChevronIcon, CloseIcon, CopyIcon, FolderIcon, NoteIcon, PlusIcon, RefreshIcon, ReplayIcon, SearchIcon, TraceMark, TrashIcon } from "../icons";
+import {
+  AlertIcon, CheckIcon, ChevronIcon, ClockIcon, CloseIcon, CopyIcon, DisplayIcon, FolderIcon,
+  MapIcon, MoreIcon, NoteIcon, PlusIcon, RefreshIcon, ReplayIcon, SearchIcon, SortIcon, TraceMark, TrashIcon,
+} from "../icons";
+import { SearchField } from "./SearchField";
+import { SelectControl } from "./SelectControl";
 import type { TextDictionary } from "../i18n";
 import { formatBytes, formatDuration } from "../displayFormat";
 import {
@@ -25,17 +33,18 @@ import {
 import { useProfessionalPlayers, type ProfessionalPlayers } from "../professionalPlayers";
 import { CatalogLoadStatus } from "./CatalogLoadStatus";
 import type { DemoLibraryEntry, DemoLibraryScan, Language, LibraryPlayerSummary, ManifestArchive } from "../types";
-import { displayMap, MapArtwork, mapArtworkStyle } from "./MapArtwork";
+import { displayMap, MapArtwork, mapArtworkStyle, mapChipName } from "./MapArtwork";
 import { useArchiveTeamAvatar } from "./archiveTeamAvatar";
+import { ListPagination, PAGE_SIZE } from "./ListPagination";
 import { ContextMenu, type ContextMenuState } from "./ContextMenu";
 import { DialogPrimitive } from "./Dialog";
-import { SteamAvatar, teamRepresentative, useSteamProfiles } from "./SteamProfile";
+import { SteamAvatar, teamAvatarName, teamRepresentative, useSteamProfiles } from "./SteamProfile";
 import { hasPlayedDemo, type PlayedDemos } from "../playedDemos";
 
 export type LibrarySort = "recent" | "map" | "platform";
-const LIBRARY_PAGE_SIZE = 50;
 
 interface LibraryWorkspaceProps {
+  positionRef: RefObject<{ filter: string; page: number; top: number; focusIndex: number }>;
   playedDemos: PlayedDemos;
   onSetPlayed: (entry: DemoLibraryEntry, played: boolean) => void;
   words: TextDictionary;
@@ -210,11 +219,30 @@ function libraryTeamContext(entry: DemoLibraryEntry, firstFallback: string, seco
   };
 }
 
-function LibraryMatchTeams({ entry, context, visibilityRef, versus }: {
+function RosterPreview({ players }: { players: LibraryPlayerSummary[] }) {
+  if (!players.length) return null;
+  const names = players.map((player) => player.name);
+  const roster = names.join(" · ");
+  return (
+    <small className="library-roster-preview" title={roster} aria-label={roster}>
+      <span>
+        {names[0]}
+        {names.length > 1 ? <span className="roster-second"> · {names[1]}</span> : null}
+        {names.length > 2 ? <span className="roster-rest"> · {names.slice(2).join(" · ")}</span> : null}
+      </span>
+      {names.length > 1 ? <b className="roster-after-one" aria-hidden="true">+{names.length - 1}</b> : null}
+      {names.length > 2 ? <b className="roster-after-two" aria-hidden="true">+{names.length - 2}</b> : null}
+    </small>
+  );
+}
+
+const LibraryMatchTeams = memo(function LibraryMatchTeams({ entry, context, visibilityRef, versus, showScore, scoreTitle }: {
   entry: DemoLibraryEntry;
   context: ReturnType<typeof libraryTeamContext>;
   visibilityRef: RefObject<HTMLElement | null>;
   versus: string;
+  showScore?: boolean;
+  scoreTitle?: string;
 }) {
   const [loadAvatars, setLoadAvatars] = useState(false);
   const { firstName, secondName, firstPlayers, secondPlayers, firstRepresentative, secondRepresentative } = context;
@@ -223,8 +251,6 @@ function LibraryMatchTeams({ entry, context, visibilityRef, versus }: {
     : []);
   const firstArchiveAvatar = useArchiveTeamAvatar(entry, firstPlayers, loadAvatars);
   const secondArchiveAvatar = useArchiveTeamAvatar(entry, secondPlayers, loadAvatars);
-  const firstPlayerNames = firstPlayers.map((player) => player.name);
-  const secondPlayerNames = secondPlayers.map((player) => player.name);
   useEffect(() => {
     const row = visibilityRef.current;
     if (!row || loadAvatars) return;
@@ -244,23 +270,29 @@ function LibraryMatchTeams({ entry, context, visibilityRef, versus }: {
   return (
     <>
       <div className="library-row-team">
-        {firstRepresentative ? <SteamAvatar overrideUrl={firstArchiveAvatar} profile={profiles.get(firstRepresentative.steamId)} fallbackName={firstRepresentative.name} playerColor={firstRepresentative.playerColor} size="compact" /> : null}
+        {firstRepresentative ? <SteamAvatar overrideUrl={firstArchiveAvatar} profile={profiles.get(firstRepresentative.steamId)} fallbackName={teamAvatarName(firstName)} playerColor={firstRepresentative.playerColor} size="compact" /> : null}
         <span className="library-row-team-copy">
           <strong title={firstName}>{firstName}</strong>
-          {firstPlayerNames.length > 0 ? <small title={firstPlayerNames.join(" · ")}>{firstPlayerNames.join(" · ")}</small> : null}
+          <RosterPreview players={firstPlayers} />
         </span>
       </div>
-      <span>{versus}</span>
+      {showScore && entry.score ? (
+        <span className="library-row-score-numbers" title={scoreTitle}>
+          <strong className={entry.score.teamA.score < entry.score.teamB.score ? "is-losing" : undefined}>{entry.score.teamA.score}</strong>
+          <i>:</i>
+          <strong className={entry.score.teamB.score < entry.score.teamA.score ? "is-losing" : undefined}>{entry.score.teamB.score}</strong>
+        </span>
+      ) : <span className="library-versus" title={scoreTitle}>{versus}</span>}
       <div className="library-row-team is-opponent">
         <span className="library-row-team-copy">
           <strong title={secondName}>{secondName}</strong>
-          {secondPlayerNames.length > 0 ? <small title={secondPlayerNames.join(" · ")}>{secondPlayerNames.join(" · ")}</small> : null}
+          <RosterPreview players={secondPlayers} />
         </span>
-        {secondRepresentative ? <SteamAvatar overrideUrl={secondArchiveAvatar} profile={profiles.get(secondRepresentative.steamId)} fallbackName={secondRepresentative.name} playerColor={secondRepresentative.playerColor} size="compact" /> : null}
+        {secondRepresentative ? <SteamAvatar overrideUrl={secondArchiveAvatar} profile={profiles.get(secondRepresentative.steamId)} fallbackName={teamAvatarName(secondName)} playerColor={secondRepresentative.playerColor} size="compact" /> : null}
       </div>
     </>
   );
-}
+});
 
 function LibraryRow({
   entry,
@@ -310,6 +342,7 @@ function LibraryRow({
     if (!disabled) onOpen();
   };
 
+  const matchContext = useMemo(() => seriesOrder ? null : libraryTeamContext(entry, words.teamA, words.teamB), [entry, words, seriesOrder]);
   if (seriesOrder) {
     const seriesFirstScore = seriesScore?.first ?? null;
     const seriesSecondScore = seriesScore?.second ?? null;
@@ -335,16 +368,12 @@ function LibraryRow({
           >
             <div className="library-series-map-art">
               <MapArtwork map={entry.map} className="library-series-map-artwork" />
-              <strong>{displayMap(entry.map)}</strong>
-              <div className="library-series-map-score" title={scoreTitle} aria-label={seriesScoreLabel}>
-                <b>
-                  {hasSeriesScore ? seriesFirstScore : "—"}
-                </b>
-                <i>:</i>
-                <b>
-                  {hasSeriesScore ? seriesSecondScore : "—"}
-                </b>
-              </div>
+              <strong>{mapChipName(entry.map)}</strong>
+              {hasSeriesScore ? (
+                <div className="library-series-map-score" title={scoreTitle} aria-label={seriesScoreLabel}>
+                  <b>{seriesFirstScore}</b><i>:</i><b>{seriesSecondScore}</b>
+                </div>
+              ) : null}
               {entry.note ? <small className="library-series-map-note" title={entry.note}>{entry.note}</small> : null}
             </div>
           </button>
@@ -378,7 +407,7 @@ function LibraryRow({
     );
   }
 
-  const context = libraryTeamContext(entry, words.teamA, words.teamB);
+  const context = matchContext!;
   const duration = entry.durationSeconds ? formatDuration(entry.durationSeconds) : null;
   const demoDate = formatDateParts(demoLibraryTimestamp(entry), language);
   const sourceName = entry.demoSource ? platformName(entry.demoSource.name) : words.unknownPlatform;
@@ -387,79 +416,79 @@ function LibraryRow({
       ref={rowRef}
       className="library-row"
       style={mapArtworkStyle(entry.map)}
-      tabIndex={disabled ? -1 : 0}
-      role="button"
-      aria-disabled={disabled}
-      onClick={activate}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        activate();
-      }}
       onContextMenu={onOpenContextMenu}
     >
-      <div className="library-row-date" title={entry.serverName
-        ? formatMessage(words.demoServerNameValue, { server: entry.serverName })
-        : undefined}>
-        <time dateTime={demoDate.iso} title={demoDate.iso ? undefined : words.matchTimeUnknown}>
-          <strong>{demoDate.date}</strong>
-          <small>
-            <span>{demoDate.time || words.timeUnknown}</span>
-            {entry.demoSource ? <b>{sourceName}</b> : null}
-          </small>
-        </time>
-      </div>
-      <div className="library-row-match" aria-label={formatMessage(words.matchupLabel, {
-        first: context.firstName,
-        second: context.secondName,
-      })}>
-        <LibraryMatchTeams entry={entry} context={context} visibilityRef={rowRef} versus={words.versusShort} />
-      </div>
       <div
-        className="library-row-score"
-        aria-label={entry.score && scoreStatus !== "snapshot" ? `${entry.score.teamA.score} : ${entry.score.teamB.score}` : words.scoreUnavailable}
-        title={scoreTitle}
+        className="library-row-open"
+        tabIndex={disabled ? -1 : 0}
+        role="button"
+        aria-disabled={disabled}
+        onClick={activate}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          activate();
+        }}
       >
-        <span className="library-row-score-numbers">
-          {entry.score && scoreStatus !== "snapshot"
-            ? <><strong>{entry.score.teamA.score}</strong><i>:</i><strong>{entry.score.teamB.score}</strong></>
-            : <span>— : —</span>}
-        </span>
-        <small>
-          <span>{words.archiveRoundsShort.replace("{count}", String(entry.rounds))}</span>
-          {duration ? <span>{duration}</span> : null}
-          {entry.compatibility !== "current" || needsRepair ? (
-            <span className="library-row-indicators">
-              {entry.compatibility !== "current" ? (
-                <span
-                  className="library-row-indicator is-unsupported has-label"
-                  title={words.versionUnsupported}
-                  aria-label={words.versionUnsupported}
-                  role="img"
-                >
-                  <AlertIcon size={11} />
-                  <span>{words.versionUnsupported}</span>
-                </span>
-              ) : null}
-              {needsRepair ? (
-                <span className="library-row-indicator is-repair" title={repairHelp} aria-label={repairActionLabel} role="img">
-                  {needsUpgrade || needsMetadata ? <RefreshIcon size={11} /> : <FolderIcon size={11} />}
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-        </small>
+        <div className="library-row-date" title={entry.serverName
+          ? formatMessage(words.demoServerNameValue, { server: entry.serverName })
+          : undefined}>
+          <time dateTime={demoDate.iso} title={demoDate.iso ? undefined : words.matchTimeUnknown}>
+            <strong>{demoDate.date}</strong>
+            <small>
+              <span>{demoDate.time || words.timeUnknown}</span>
+              {entry.demoSource ? <b>{sourceName}</b> : null}
+            </small>
+          </time>
+        </div>
+        <div className="library-row-match" aria-label={scoreStatus !== "snapshot" && entry.score
+          ? `${context.firstName} ${entry.score.teamA.score} : ${entry.score.teamB.score} ${context.secondName}`
+          : formatMessage(words.matchupLabel, {
+            first: context.firstName,
+            second: context.secondName,
+          })}>
+          <LibraryMatchTeams entry={entry} context={context} visibilityRef={rowRef} versus={words.versusShort}
+            showScore={scoreStatus !== "snapshot"} scoreTitle={scoreTitle} />
+        </div>
+        <div className="library-row-score">
+          <small>
+            <span>{words.archiveRoundsShort.replace("{count}", String(entry.rounds))}</span>
+            {duration ? <span className="library-row-duration"><ClockIcon size={14} />{duration}</span> : null}
+            {entry.compatibility !== "current" || needsRepair ? (
+              <span className="library-row-indicators">
+                {entry.compatibility !== "current" ? (
+                  <span
+                    className="library-row-indicator is-unsupported has-label"
+                    title={words.versionUnsupported}
+                    aria-label={words.versionUnsupported}
+                    role="img"
+                  >
+                    <AlertIcon size={11} />
+                    <span>{words.versionUnsupported}</span>
+                  </span>
+                ) : null}
+                {needsRepair ? (
+                  <span className="library-row-indicator is-repair" title={repairHelp} aria-label={repairActionLabel} role="img">
+                    {needsUpgrade || needsMetadata ? <RefreshIcon size={11} /> : <FolderIcon size={11} />}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </small>
+        </div>
+        <div className="library-row-map">
+          <MapArtwork map={entry.map} className="library-row-map-artwork" />
+          <span>
+            <strong>{mapChipName(entry.map)}</strong>
+            {played ? <small className="is-played">{words.demoPlayed}</small> : null}
+            {entry.note ? <small title={entry.note}>{entry.note}</small> : null}
+          </span>
+        </div>
       </div>
-      <div className="library-row-map">
-        <MapArtwork map={entry.map} className="library-row-map-artwork" />
-        <span>
-          <strong>{displayMap(entry.map)}</strong>
-          {played ? <small>{words.demoPlayed}</small> : null}
-          {entry.note ? <small title={entry.note}>{entry.note}</small> : null}
-        </span>
-      </div>
-      <ArrowIcon className="library-row-arrow" size={14} />
-
+      <button type="button" className="icon-button library-row-options" aria-haspopup="menu"
+        title={words.archiveContextMenu} aria-label={words.archiveContextMenu} onClick={onOpenContextMenu}>
+        <MoreIcon />
+      </button>
     </article>
   );
 }
@@ -539,14 +568,14 @@ function LibrarySeriesGroup({
   onOpenSeriesContextMenu,
   renderEntry,
 }: LibrarySeriesGroupProps) {
-  const ordered = [...entries].sort((left, right) => (left.series?.order ?? 0) - (right.series?.order ?? 0));
+  const ordered = useMemo(() => [...entries].sort((left, right) => (left.series?.order ?? 0) - (right.series?.order ?? 0)), [entries]);
   const primaryEntry = ordered[0];
-  const context = libraryTeamContext(ordered[0], words.teamA, words.teamB);
+  const context = useMemo(() => libraryTeamContext(primaryEntry, words.teamA, words.teamB), [primaryEntry, words]);
   const groupRef = useRef<HTMLElement | null>(null);
-  const scores = new Map(ordered.map((entry) => [
+  const scores = useMemo(() => new Map(ordered.map((entry) => [
     entry.manifestPath,
     scoreForSeriesEntry(entry, context, words),
-  ]));
+  ])), [ordered, context, words]);
   const playedAt = ordered
     .map((entry) => playedAtTimestamp(entry.playedAt))
     .filter((timestamp) => timestamp > 0)
@@ -606,10 +635,7 @@ function LibrarySeriesGroup({
       >
         <LibraryMatchTeams entry={primaryEntry} context={context} visibilityRef={groupRef} versus={words.versusShort} />
       </div>
-      <div
-        className="library-series-maps"
-        style={{ gridTemplateColumns: `repeat(${ordered.length}, minmax(0, 1fr))` }}
-      >
+      <div className="library-series-maps">
         {ordered.map((entry) => renderEntry(
           entry,
           entry.series?.order,
@@ -619,6 +645,8 @@ function LibrarySeriesGroup({
     </section>
   );
 }
+
+const RESULT_TARGET = ".library-row-open, .library-series-match";
 
 function LibrarySkeleton() {
   return (
@@ -633,6 +661,7 @@ function LibrarySkeleton() {
 }
 
 export function LibraryWorkspace({
+  positionRef,
   playedDemos,
   onSetPlayed,
   words,
@@ -673,7 +702,8 @@ export function LibraryWorkspace({
   onReparseEntry,
   onDeleteEntry,
 }: LibraryWorkspaceProps) {
-  const searchingPlayers = (scan?.entries.length ?? 0) > 0 && query.trim().length > 0;
+  const normalizedQuery = useDeferredValue(query.trim().toLowerCase());
+  const searchingPlayers = (scan?.entries.length ?? 0) > 0 && normalizedQuery.length > 0;
   const professionals = useProfessionalPlayers(searchingPlayers);
   const [propertiesEntry, setPropertiesEntry] = useState<DemoLibraryEntry | null>(null);
   const [propertiesArchive, setPropertiesArchive] = useState<ManifestArchive | null>(null);
@@ -683,7 +713,7 @@ export function LibraryWorkspace({
   const [noteDraft, setNoteDraft] = useState("");
   const [noteSaving, setNoteSaving] = useState(false);
   const [entryMenu, setEntryMenu] = useState<ContextMenuState | null>(null);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(() => positionRef.current.page);
   const propertiesRequestRef = useRef(0);
   const [sourceLinkNoteDismissed, setSourceLinkNoteDismissed] = useState(() => {
     try {
@@ -760,7 +790,7 @@ export function LibraryWorkspace({
     .sort((left, right) => left.localeCompare(right)), [scan?.entries]);
   const platforms = useMemo(() => [...new Set((scan?.entries ?? []).map((entry) => entry.demoSource?.name).filter((value): value is string => Boolean(value)))]
     .sort((left, right) => left.localeCompare(right)), [scan?.entries]);
-  const normalizedQuery = query.trim().toLowerCase();
+  const listRef = useRef<HTMLDivElement>(null);
   const indexedCount = scan?.entries.length ?? 0;
   const libraryIsEmpty = indexedCount === 0;
   const maintenanceBusy = repairingLibrary || importingArchives || Boolean(repairingManifest);
@@ -780,17 +810,18 @@ export function LibraryWorkspace({
     const noteActionLabel = entry.note?.trim()
       ? words.editArchiveNote
       : words.addArchiveNote;
+    const anchor = event.type === "click" ? event.currentTarget.getBoundingClientRect() : null;
     setEntryMenu({
-      x: event.clientX,
-      y: event.clientY,
+      x: anchor?.left ?? event.clientX,
+      y: anchor?.top ?? event.clientY,
       label: words.archiveContextMenu,
       items: [
         { label: words.openArchive, icon: <ReplayIcon size={15} />, disabled, onSelect: () => onOpenEntry(entry) },
         { label: words.viewDtrProperties, icon: <TraceMark size={15} />, onSelect: () => inspectEntry(entry) },
         { label: noteActionLabel, icon: <NoteIcon size={15} />, onSelect: () => editNote(entry) },
         { label: hasPlayedDemo(playedDemos, entry.demoSha256) ? words.clearDemoPlayed : words.markDemoPlayed,
-          icon: <ReplayIcon size={15} />, onSelect: () => onSetPlayed(entry, !hasPlayedDemo(playedDemos, entry.demoSha256)) },
-        { label: words.openManifestLocation, icon: <FolderIcon size={15} />, onSelect: () => onRevealManifest(entry) },
+          icon: <CheckIcon size={15} />, onSelect: () => onSetPlayed(entry, !hasPlayedDemo(playedDemos, entry.demoSha256)) },
+        { label: words.openManifestLocation, dividerBefore: true, icon: <FolderIcon size={15} />, onSelect: () => onRevealManifest(entry) },
         { label: words.copyManifestPath, icon: <CopyIcon size={15} />, onSelect: () => onCopyManifestPath(entry) },
         { label: words.openDemoLocation, icon: <FolderIcon size={15} />, disabled: needsSourceLink, onSelect: () => onRevealDemo(entry) },
         { label: words.copyDemoPath, icon: <CopyIcon size={15} />, disabled: needsSourceLink, onSelect: () => onCopyDemoPath(entry) },
@@ -828,17 +859,25 @@ export function LibraryWorkspace({
   const noteDialogLabel = noteEntry?.note?.trim()
     ? words.editArchiveNote
     : words.addArchiveNote;
-  const entries = useMemo(() => (scan?.entries ?? [])
-    .filter((entry) => !normalizedQuery || entrySearchText(entry, professionals.data).includes(normalizedQuery))
-    .filter((entry) => !mapFilter || entry.map === mapFilter)
-    .filter((entry) => !platformFilter || entry.demoSource?.name === platformFilter)
-    .sort((left, right) => {
-      const leftDate = demoLibraryTimestamp(left);
-      const rightDate = demoLibraryTimestamp(right);
-      if (sort === "map") return left.map.localeCompare(right.map) || rightDate - leftDate;
-      if (sort === "platform") return (left.demoSource?.name ?? "").localeCompare(right.demoSource?.name ?? "") || rightDate - leftDate;
-      return rightDate - leftDate;
-    }), [scan?.entries, normalizedQuery, professionals.data, mapFilter, platformFilter, sort]);
+  const searchText = useMemo(() => searchingPlayers
+    ? new Map(scan?.entries.map((entry) => [entry, entrySearchText(entry, professionals.data)]))
+    : null, [scan?.entries, searchingPlayers, professionals.data]);
+  const sorted = useMemo(() => {
+    const times = new Map(scan?.entries.map((entry) => [entry, demoLibraryTimestamp(entry)]));
+    return [...(scan?.entries ?? [])].sort((left, right) => {
+      const byDate = times.get(right)! - times.get(left)!;
+      if (sort === "map") return left.map.localeCompare(right.map) || byDate;
+      if (sort === "platform") return (left.demoSource?.name ?? "").localeCompare(right.demoSource?.name ?? "") || byDate;
+      return byDate;
+    });
+  }, [scan?.entries, sort]);
+  const entries = useMemo(() => sorted.filter((entry) =>
+    (!mapFilter || entry.map === mapFilter)
+    && (!platformFilter || entry.demoSource?.name === platformFilter)
+    && (!searchText || searchText.get(entry)!.includes(normalizedQuery))
+  ), [sorted, normalizedQuery, searchText, mapFilter, platformFilter]);
+  const filtersActive = Boolean(mapFilter || platformFilter);
+  const clearFilters = () => { onQueryChange(""); onMapFilterChange(""); onPlatformFilterChange(""); };
   const indexStatus = importingArchives ? words.importingArchives
     : repairingLibrary ? words.repairingLibrary
     : loading ? words.scanningLibrary
@@ -871,18 +910,52 @@ export function LibraryWorkspace({
     }
     return items;
   }, [entries]);
-  const pageCount = Math.max(1, Math.ceil(libraryItems.length / LIBRARY_PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(libraryItems.length / PAGE_SIZE));
   const visiblePage = Math.min(page, pageCount - 1);
   const visibleItems = libraryItems.slice(
-    visiblePage * LIBRARY_PAGE_SIZE,
-    (visiblePage + 1) * LIBRARY_PAGE_SIZE,
+    visiblePage * PAGE_SIZE,
+    (visiblePage + 1) * PAGE_SIZE,
   );
-  const pageStart = libraryItems.length === 0 ? 0 : visiblePage * LIBRARY_PAGE_SIZE + 1;
-  const pageEnd = Math.min(libraryItems.length, (visiblePage + 1) * LIBRARY_PAGE_SIZE);
-  useEffect(() => setPage(0), [mapFilter, platformFilter, query, sort]);
-  useEffect(() => {
-    setPage((current) => Math.min(current, pageCount - 1));
-  }, [pageCount]);
+  const filter = JSON.stringify([exportRoot, mapFilter, platformFilter, normalizedQuery, sort]);
+  const hasRows = entries.length > 0;
+  useLayoutEffect(() => {
+    const saved = positionRef.current;
+    const next = saved.filter === filter ? visiblePage : 0;
+    const restore = saved.filter === filter && saved.page === next;
+    const top = restore ? saved.top : 0;
+    positionRef.current = { filter, page: next, top, focusIndex: -1 };
+    const list = listRef.current;
+    if (list) {
+      list.scrollTop = top;
+      if (restore && saved.focusIndex >= 0) {
+        list.querySelectorAll<HTMLElement>(RESULT_TARGET)[saved.focusIndex]?.focus({ preventScroll: true });
+      }
+    }
+    if (page !== next) setPage(next);
+  }, [filter, hasRows, page, positionRef, visiblePage]);
+
+  const navigateResults = (event: ReactKeyboardEvent) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+    const fromSearch = target.matches(".workspace-search input");
+    if (!listRef.current || (!fromSearch && !target.matches(RESULT_TARGET))) return;
+    const opening = !fromSearch && (event.key === "Enter" || event.key === " ");
+    if (!opening && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const rows = Array.from(listRef.current.querySelectorAll<HTMLElement>(RESULT_TARGET));
+    const index = rows.indexOf(target);
+    if (opening) {
+      positionRef.current.focusIndex = index;
+      return;
+    }
+    if (fromSearch && event.key === "ArrowUp") return;
+    event.preventDefault();
+    if (index === 0 && event.key === "ArrowUp") {
+      event.currentTarget.querySelector<HTMLInputElement>(".workspace-search input")?.focus();
+    } else {
+      rows[index + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+    }
+  };
+
   const renderLibraryRow = (
     entry: DemoLibraryEntry,
     seriesOrder?: number,
@@ -905,14 +978,17 @@ export function LibraryWorkspace({
     />
   );
   return (
-    <section className="library-workspace" aria-label={words.libraryTitle}>
+    <section className="library-workspace" aria-label={words.libraryTitle} onKeyDown={navigateResults}>
       {exportRoot ? (
         <header className="library-heading">
           <h1>{words.libraryTitle}</h1>
-          <span className="library-index-status" role="status">
+          {indexStatus ? <span className="library-index-status" role="status">
             {loading ? <span className="library-scan-indicator" aria-hidden="true"><RefreshIcon size={13} /></span> : null}
             {indexStatus}
-          </span>
+          </span> : null}
+          {filtersActive ? <button className="text-button library-reset" type="button" onClick={clearFilters}>
+            <CloseIcon size={14} />{words.resetFilters}
+          </button> : null}
           <details className="library-roots-menu" ref={rootsMenuRef}>
             <summary className="library-root-button" title={exportRoot}>
               <FolderIcon size={16} />
@@ -974,6 +1050,13 @@ export function LibraryWorkspace({
                   </button>
                 ) : null}
               </section>
+              {hasMissingSourceArchives && !sourceLinkNoteDismissed ? (
+                <aside className="library-source-link-note">
+                  <FolderIcon size={16} />
+                  <span>{words.linkSourceDemoHelp}</span>
+                  <button className="text-button" type="button" onClick={dismissSourceLinkNote}>{words.acknowledge}</button>
+                </aside>
+              ) : null}
             </div>
           </details>
         </header>
@@ -991,28 +1074,31 @@ export function LibraryWorkspace({
       ) : (
         <>
           {(loading || !libraryIsEmpty) ? <div className="library-command-bar">
-            <label className="library-search">
-              <SearchIcon size={17} />
-              <span className="sr-only">{words.librarySearch}</span>
-              <input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={words.librarySearch} />
-            </label>
-
-            <select className="library-map-filter" value={mapFilter} onChange={(event) => onMapFilterChange(event.target.value)} aria-label={words.map}>
-              <option value="">{words.allMaps}</option>
-              {maps.map((map) => <option value={map} key={map}>{displayMap(map)}</option>)}
-            </select>
-
-            <select className="library-platform-filter" value={platformFilter} onChange={(event) => onPlatformFilterChange(event.target.value)} aria-label={words.demoSource}>
-              <option value="">{words.allPlatforms}</option>
-              {platforms.map((platform) => <option value={platform} key={platform}>{platformName(platform)}</option>)}
-            </select>
-
-            <select className="library-sort-filter" value={sort} onChange={(event) => onSortChange(event.target.value as LibrarySort)} aria-label={words.recentFirst}>
-              <option value="recent">{words.recentFirst}</option>
-              <option value="map">{words.mapOrder}</option>
-              <option value="platform">{words.platformOrder}</option>
-            </select>
-
+            <SearchField value={query} placeholder={words.librarySearch} clearLabel={words.clearSearch} onChange={onQueryChange} />
+            <SelectControl label={words.map} value={mapFilter} onChange={onMapFilterChange}
+              highlighted={!!mapFilter} leftSection={<MapIcon />}
+              options={[{ value: "", label: words.allMaps }, ...maps.map(map => ({ value: map, label: mapChipName(map) }))]}
+              renderOption={({ option, checked }) => (
+                <>
+                  {option.value ? (
+                    <span className="map-option-preview" style={mapArtworkStyle(option.value)}>
+                      <MapArtwork map={option.value} loading="eager" />
+                    </span>
+                  ) : <MapIcon />}
+                  <span>{option.label}</span>
+                  {checked ? <CheckIcon size={16} /> : null}
+                </>
+              )} />
+            <SelectControl label={words.demoSource} value={platformFilter} onChange={onPlatformFilterChange}
+              highlighted={!!platformFilter} leftSection={<DisplayIcon />}
+              options={[{ value: "", label: words.allPlatforms }, ...platforms.map(name => ({ value: name, label: platformName(name) }))]} />
+            <SelectControl label={words.librarySort} value={sort} onChange={value => onSortChange(value as LibrarySort)}
+              highlighted={sort !== "recent"} leftSection={<SortIcon />}
+              options={[
+                { value: "recent", label: words.recentFirst },
+                { value: "map", label: words.mapOrder },
+                { value: "platform", label: words.platformOrder },
+              ]} />
             <button className="icon-button library-refresh" type="button" disabled={loading || maintenanceBusy} onClick={onRefresh} aria-label={words.scanLibrary} title={words.scanLibrary}>
               <RefreshIcon size={17} />
             </button>
@@ -1026,17 +1112,10 @@ export function LibraryWorkspace({
 
           {searchingPlayers ? <CatalogLoadStatus {...professionals} words={words} /> : null}
 
-          {hasMissingSourceArchives && !sourceLinkNoteDismissed ? (
-            <aside className="library-source-link-note">
-              <FolderIcon size={16} />
-              <span>{words.linkSourceDemoHelp}</span>
-              <button className="text-button" type="button" onClick={dismissSourceLinkNote}>{words.acknowledge}</button>
-            </aside>
-          ) : null}
-
           {loading && libraryIsEmpty ? <LibrarySkeleton /> : entries.length > 0 ? (
             <>
-              <div className="library-list">
+              <div ref={listRef} className="library-list"
+                onScroll={(event) => { positionRef.current.top = event.currentTarget.scrollTop; }}>
                 {visibleItems.map((item) => item.kind === "series" ? (
                   <LibrarySeriesGroup
                     key={item.id}
@@ -1050,25 +1129,14 @@ export function LibraryWorkspace({
                   />
                 ) : renderLibraryRow(item.entry))}
               </div>
-              {pageCount > 1 ? (
-                <nav className="library-pagination" aria-label={words.libraryPagination}>
-                  <span>{words.libraryPageRange
-                    .replace("{start}", String(pageStart))
-                    .replace("{end}", String(pageEnd))
-                    .replace("{total}", String(libraryItems.length))}</span>
-                  <div>
-                    <button className="secondary-button" type="button" disabled={visiblePage === 0} onClick={() => setPage((current) => Math.max(0, current - 1))}>{words.previousPage}</button>
-                    <strong>{words.libraryPageNumber.replace("{current}", String(visiblePage + 1)).replace("{total}", String(pageCount))}</strong>
-                    <button className="secondary-button" type="button" disabled={visiblePage >= pageCount - 1} onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}>{words.nextPage}</button>
-                  </div>
-                </nav>
-              ) : null}
+              <ListPagination words={words} total={libraryItems.length} page={visiblePage} onChange={setPage} />
             </>
           ) : searchingPlayers && (professionals.loading || professionals.error) ? null : (
             <div className={`library-no-results${libraryIsEmpty ? " is-blank-slate" : ""}`}>
               {!libraryIsEmpty ? <span className="library-blank-mark" aria-hidden="true"><SearchIcon size={22} /></span> : null}
               <strong>{libraryIsEmpty ? words.libraryDirectoryEmptyTitle : words.libraryNoResultsTitle}</strong>
               <p>{libraryIsEmpty ? words.libraryDirectoryEmptyBody : words.libraryNoResultsBody}</p>
+              {!libraryIsEmpty ? <button className="secondary-button" type="button" onClick={clearFilters}>{words.resetFilters}</button> : null}
               {libraryIsEmpty ? <button className="primary-button" type="button" onClick={onConvert}><PlusIcon size={15} />{words.convertDemo}</button> : null}
               {libraryIsEmpty ? <em title={words.dropTypes}>{words.libraryDropHint}</em> : null}
             </div>

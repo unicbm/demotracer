@@ -65,20 +65,20 @@ export interface CustomCssProfile {
 
 export const THEME_PALETTE_DEFAULTS: Record<ResolvedTheme, ThemePalette> = {
   light: {
-    primary: "#245BDB",
-    secondary: "#B96E0C",
-    textPrimary: "#232933",
-    textSecondary: "#626C7A",
+    primary: "#315FC4",
+    secondary: "#994F15",
+    textPrimary: "#202937",
+    textSecondary: "#515F72",
     info: "#176B87",
     warning: "#8A5200",
     danger: "#B3263B",
     success: "#19734A",
   },
   dark: {
-    primary: "#2495FF",
-    secondary: "#F0A23A",
-    textPrimary: "#F5F6F8",
-    textSecondary: "#C4C8D0",
+    primary: "#85B4FF",
+    secondary: "#E8B36C",
+    textPrimary: "#EDF1F7",
+    textSecondary: "#BEC8D6",
     info: "#6CC7E5",
     warning: "#F4B65E",
     danger: "#FF7A88",

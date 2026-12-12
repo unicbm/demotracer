@@ -70,7 +70,10 @@ export const INITIAL_LIBRARY_SESSION = readStoredLibrarySession(localStorage);
 
 export interface DemoPreflightProgress {
   fileName: string;
+  current?: number;
+  total?: number;
   extracting?: boolean;
+  relinking?: boolean;
 }
 
 export interface DuplicateDemoConflictState {
@@ -234,29 +237,19 @@ export function isDemoImportPath(path: string): boolean {
   return isDemoFilePath(path) || /\.(zip|rar)$/i.test(path);
 }
 
-export function commonParentDirectory(paths: string[]): string {
-  const parents = paths.map((path) => {
-    const normalized = path.trim().replace(/\//g, "\\").replace(/\\+$/, "");
-    const separator = normalized.lastIndexOf("\\");
-    return separator > 2 ? normalized.slice(0, separator) : normalized.slice(0, Math.max(0, separator + 1));
-  });
-  if (parents.length === 0) return "";
-  const segments = parents.map((path) => path.split("\\").filter(Boolean));
-  const common: string[] = [];
-  const length = Math.min(...segments.map((parts) => parts.length));
-  for (let index = 0; index < length; index += 1) {
-    const value = segments[0][index];
-    if (!segments.every((parts) => parts[index].toLocaleLowerCase() === value.toLocaleLowerCase())) break;
-    common.push(value);
-  }
-  if (common.length === 0) return parents[0];
-  const drive = common[0].endsWith(":");
-  return `${common.join("\\")}${drive && common.length === 1 ? "\\" : ""}`;
+export function uniqueImportPaths(paths: string[]): string[] {
+  return [...new Map(paths.map((path) => [normalizedDiagnosticPath(path), path])).values()];
 }
 
 export function userFacingErrorMessage(error: { code: string; message: string; path?: string | null }, language: Language): string {
   const code = error.code.toLocaleLowerCase();
   const words = TEXT[language];
+  if (code === "demo_selection_invalid") return error.message;
+  if (code === "demo_selection_too_large") return words.demoSelectionInvalid;
+  if (code === "demo_import_size_limit") return words.archiveSizeLimit;
+  if (code === "batch_selection_changed") return words.batchSelectionChanged;
+  if (code === "demo_import_failed") return error.message;
+  if (code === "demo_fingerprint_failed") return error.message;
   if (code === "invalid_output_dir" || code.startsWith("library_root_")) return words.errorFolderUnavailable;
   if (code.includes("cancel") || code.includes("stopping")) {
     return words.errorTaskStopped;
@@ -323,6 +316,7 @@ export function playbackUpdateFailureStatus(reason: unknown, language: Language)
 export function userFacingErrorTitle(error: { code: string }, language: Language): string {
   const code = error.code.toLocaleLowerCase();
   const words = TEXT[language];
+  if (code.startsWith("demo_selection_") || code.startsWith("demo_import_") || code === "demo_fingerprint_failed") return words.importError;
   if (code.includes("analysis") || code.includes("demo") || code.includes("parse")) {
     return words.errorAnalysisTitle;
   }

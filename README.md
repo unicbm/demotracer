@@ -50,7 +50,7 @@ Playback controls bots only. [Restore your game setup](docs/INSTALL.md#restore) 
   <sub>Keep converted matches in a searchable local replay library.</sub>
 </p>
 
-Import up to eight demos at once. DemoTracer groups split recordings automatically.
+Import up to 1,024 demos at once, including ZIP and RAR contents (32 GiB total unpacked). DemoTracer groups split recordings automatically.
 Search matches, add notes, repair metadata and reconnect moved files in the library.
 
 <p align="center">

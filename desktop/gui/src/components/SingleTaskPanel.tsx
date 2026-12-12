@@ -9,7 +9,7 @@ import type { TextDictionary } from "../i18n";
 import type { ProgressPhase, ProgressState } from "../taskProgress";
 import { fileName } from "../displayFormat";
 
-type SingleTaskKind = "preflight" | "extracting" | "analysis" | "conversion";
+type SingleTaskKind = "analysis" | "conversion";
 
 interface SingleTaskPanelProps {
   words: TextDictionary;
@@ -47,8 +47,6 @@ export function SingleTaskPanel({
   onCancelAnalysis,
   onMinimize,
 }: SingleTaskPanelProps) {
-  const extracting = task === "extracting";
-  const preflight = task === "preflight" || extracting;
   const analysis = task === "analysis";
   const decompressing = progress.phase === "decompressing";
   const stages = [words.preparing, words.writingPlayers, words.writingArtifacts, words.exportingVoice, words.validating];
@@ -60,9 +58,7 @@ export function SingleTaskPanel({
     : progress.unit === "artifacts"
       ? words.artifactsProgress.replace("{written}", String(progress.written)).replace("{total}", String(progress.estimated))
       : null;
-  const title = preflight
-    ? (extracting ? words.decompressingTitle : words.preflightTask)
-    : analysis
+  const title = analysis
     ? (decompressing ? words.decompressingTitle : words.parseAnalyzeTask)
     : words.exportDtrTask;
 
@@ -70,22 +66,15 @@ export function SingleTaskPanel({
     <aside className={`single-task-panel is-${task}`} aria-labelledby="single-task-panel-title">
       <header className="single-task-heading">
         <h2 id="single-task-panel-title">{title}</h2>
-        {!preflight ? (
-          <button className="icon-button" type="button" onClick={onMinimize} aria-label={words.minimizeTask} title={words.minimizeTask}>
-            <ChevronIcon size={15} />
-          </button>
-        ) : null}
+        <button className="icon-button" type="button" onClick={onMinimize} aria-label={words.minimizeTask} title={words.minimizeTask}>
+          <ChevronIcon size={15} />
+        </button>
       </header>
 
       <div className="single-task-body">
         <div className="single-task-source" title={sourcePath}>{fileName(sourcePath)}</div>
 
-        {preflight ? (
-          <section className="preflight-task-status" role="status" aria-live="polite">
-            <strong>{extracting ? words.decompressingTitle : words.preflightCheckingArchive}</strong>
-            <div className="single-task-indeterminate" aria-hidden="true"><span /></div>
-          </section>
-        ) : analysis ? (
+        {analysis ? (
           <section className="analysis-task-status" role="status" aria-live="polite">
             <strong>{decompressing ? words.decompressingTitle : words.parseAnalyzeRunning}</strong>
             <time>{formatElapsed(elapsedSeconds)}</time>

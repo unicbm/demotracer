@@ -13,6 +13,12 @@ import {
   CloseIcon,
   ExternalLinkIcon,
   FolderIcon,
+  DisplayIcon,
+  ImportIcon,
+  MoonIcon,
+  PlusIcon,
+  ReplayIcon,
+  SunIcon,
   HelpIcon,
   RefreshIcon,
   SearchIcon,
@@ -230,12 +236,14 @@ function SettingSelectLine({
 }
 
 function EditableNumberInput({
+  label,
   value,
   min,
   max,
   step,
   onChange,
 }: {
+  label: string;
   value: number;
   min: number;
   max: number;
@@ -278,6 +286,7 @@ function EditableNumberInput({
     <input
       type="number"
       inputMode="decimal"
+      aria-label={label}
       min={min}
       max={max}
       step={step}
@@ -384,6 +393,7 @@ export default function SettingsWorkspace({
   onPlaybackChange,
 }: SettingsWorkspaceProps) {
   const [settingsModal, setSettingsModal] = useState<SettingsModal>(null);
+  const [section, setSection] = useState<keyof typeof sections>("general");
   const [backgroundDraft, setBackgroundDraft] = useState<{ image: WorkspaceBackground; crop: BackgroundCrop } | null>(null);
   const chooseBackground = async () => {
     const image = await onChooseWorkspaceBackground();
@@ -511,6 +521,7 @@ export default function SettingsWorkspace({
     setSettingsModal(null);
   };
 
+  const palette = themePalette(themeCustomization, resolvedTheme);
   const appearanceView = (
     <div className="settings-pane settings-appearance-pane">
       <section className="settings-card settings-form-card" aria-label={words.settingsNavAppearance}>
@@ -531,6 +542,7 @@ export default function SettingsWorkspace({
                 key={option}
                 onClick={() => onThemeChange(option)}
               >
+                {option === "light" ? <SunIcon /> : option === "dark" ? <MoonIcon /> : <DisplayIcon size={16} />}
                 {option === "light" ? words.lightTheme : option === "dark" ? words.darkTheme : words.systemTheme}
               </button>
             ))}
@@ -538,16 +550,17 @@ export default function SettingsWorkspace({
         </div>
         <div className="settings-number-row">
           <SettingLabel title={words.uiFontSize} description={words.uiFontSizeHelp} />
-          <label>
-            <EditableNumberInput
-              value={uiFontSize}
-              min={UI_FONT_SIZE_MIN}
-              max={UI_FONT_SIZE_MAX}
-              step={1}
-              onChange={onUiFontSizeChange}
-            />
-            <em>px</em>
-          </label>
+          <div className="settings-font-stepper">
+            <button type="button" aria-label={`${words.decrease} ${words.uiFontSize}`} disabled={uiFontSize <= UI_FONT_SIZE_MIN}
+              onClick={() => onUiFontSizeChange(uiFontSize - 1)}>−</button>
+            <label>
+              <EditableNumberInput label={words.uiFontSize} value={uiFontSize} min={UI_FONT_SIZE_MIN} max={UI_FONT_SIZE_MAX}
+                step={1} onChange={onUiFontSizeChange} />
+              <em>px</em>
+            </label>
+            <button type="button" aria-label={`${words.increase} ${words.uiFontSize}`} disabled={uiFontSize >= UI_FONT_SIZE_MAX}
+              onClick={() => onUiFontSizeChange(uiFontSize + 1)}><PlusIcon size={16} /></button>
+          </div>
         </div>
         <SettingLine
           title={words.soundNotifications}
@@ -572,7 +585,9 @@ export default function SettingsWorkspace({
           onClick={openThemeEditor}
         >
           <span><strong>{words.themeSettingsTitle}</strong></span>
-          <em>{themeStatus}</em>
+          <em><span className="theme-sample" aria-hidden="true">
+            <i style={{ background: palette.primary }} /><i style={{ background: palette.secondary }} /><i style={{ background: palette.success }} />
+          </span>{themeStatus}</em>
           <ChevronIcon size={15} />
         </button>
       </section>
@@ -800,6 +815,7 @@ export default function SettingsWorkspace({
           <SettingLabel title={words.maxRoundDuration} description={words.maxRoundDurationHelp} />
           <label>
             <EditableNumberInput
+              label={words.maxRoundDuration}
               min={30}
               max={1800}
               step={10}
@@ -1241,48 +1257,40 @@ export default function SettingsWorkspace({
     </div>
   );
 
+  const sections = {
+    general: { icon: <SlidersIcon size={17} />, title: words.settingsNavAppearance, view: <>
+      {appearanceView}
+      <button className="settings-theme-entry" type="button" onClick={() => setSettingsModal("credits")}>
+        <strong>{words.creditsTitle}</strong><span /><ChevronIcon size={15} />
+      </button>
+    </> },
+    conversion: { icon: <ImportIcon size={17} />, title: words.settingsNavExport, view: exportView },
+    playback: { icon: <ReplayIcon size={17} />, title: words.settingsNavPlayback, view: <>
+      {playbackView}
+      <button className="settings-theme-entry" type="button" onClick={() => setSettingsModal("serverConfig")}>
+        <strong>{words.serverConfigTitle}</strong><span /><ChevronIcon size={15} />
+      </button>
+    </> },
+    folders: { icon: <FolderIcon size={17} />, title: words.settingsNavPaths, view: pathsView },
+    installation: { icon: <DisplayIcon size={17} />, title: words.settingsNavCs2, view: environmentView },
+    updates: { icon: <RefreshIcon size={17} />, title: words.settingsNavUpdates, view: updatesView },
+  };
+
   return (
     <section className="settings-workspace" aria-label={words.settingsTitle}>
       <div className="settings-content">
         <header className="settings-section-heading">
           <h1>{words.settingsTitle}</h1>
         </header>
-        <div className="settings-columns">
-          <div className="settings-column">
-            <section className="settings-group" aria-labelledby="settings-general-title">
-              <h2 id="settings-general-title">{words.settingsNavAppearance}</h2>
-              {appearanceView}
-              <button className="settings-theme-entry" type="button" onClick={() => setSettingsModal("credits")}>
-                <strong>{words.creditsTitle}</strong><span /><ChevronIcon size={15} />
-              </button>
-            </section>
-            <section className="settings-group" aria-labelledby="settings-conversion-title">
-              <h2 id="settings-conversion-title">{words.settingsNavExport}</h2>
-              {exportView}
-            </section>
-            <section className="settings-group" aria-labelledby="settings-storage-title">
-              <h2 id="settings-storage-title">{words.settingsNavPaths}</h2>
-              {pathsView}
-            </section>
-          </div>
-          <div className="settings-column">
-            <section className="settings-group" aria-labelledby="settings-playback-title">
-              <h2 id="settings-playback-title">{words.settingsNavPlayback}</h2>
-              {playbackView}
-              <button className="settings-theme-entry" type="button" onClick={() => setSettingsModal("serverConfig")}>
-                <strong>{words.serverConfigTitle}</strong><span /><ChevronIcon size={15} />
-              </button>
-            </section>
-            <section className="settings-group" aria-labelledby="settings-cs2-title">
-              <h2 id="settings-cs2-title">{words.settingsNavCs2}</h2>
-              {environmentView}
-            </section>
-            <section className="settings-group" aria-labelledby="settings-updates-title">
-              <h2 id="settings-updates-title">{words.settingsNavUpdates}</h2>
-              {updatesView}
-            </section>
-          </div>
-        </div>
+        <nav className="settings-navigation" aria-label={words.settingsTitle}>
+          {(Object.keys(sections) as (keyof typeof sections)[]).map((id) => (
+            <button type="button" key={id} aria-current={id === section ? "page" : undefined}
+              onClick={() => setSection(id)}>{sections[id].icon}{sections[id].title}</button>
+          ))}
+        </nav>
+        <section className="settings-group" key={section} aria-label={sections[section].title}>
+          {sections[section].view}
+        </section>
       </div>
 
       {settingsModal === "serverConfig" || settingsModal === "credits" ? (

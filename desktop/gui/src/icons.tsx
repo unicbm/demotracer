@@ -88,6 +88,38 @@ export function MenuIcon({ size = 20, ...props }: IconProps) {
   return <svg {...base(size)} {...props}><path d="M3 6h18M3 12h18M3 18h18" /></svg>;
 }
 
+export function MoreIcon({ size = 18, ...props }: IconProps) {
+  return <svg {...base(size)} {...props} strokeWidth={3.5}><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>;
+}
+
+export function ImportIcon({ size = 20, ...props }: IconProps) {
+  return <svg {...base(size)} {...props}><path d="M12 3v12m-5-5 5 5 5-5M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3" /></svg>;
+}
+
+export function MapIcon({ size = 18, ...props }: IconProps) {
+  return <svg {...base(size)} {...props}><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15M15 6v15" /></svg>;
+}
+
+export function SortIcon({ size = 18, ...props }: IconProps) {
+  return <svg {...base(size)} {...props}><path d="M3 5h11M3 10h8m-8 5h5M17 5v15m-4-4 4 4 4-4" /></svg>;
+}
+
+export function DisplayIcon({ size = 18, ...props }: IconProps) {
+  return <svg {...base(size)} {...props}><rect x="2.5" y="4" width="19" height="13" rx="2" /><path d="M12 17v4m-4 0h8" /></svg>;
+}
+
+export function SunIcon({ size = 16, ...props }: IconProps) {
+  return <svg {...base(size)} {...props}><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></svg>;
+}
+
+export function MoonIcon({ size = 16, ...props }: IconProps) {
+  return <svg {...base(size)} {...props}><path d="M20.8 14.4A9.2 9.2 0 0 1 9.6 3.2a9.1 9.1 0 1 0 11.2 11.2Z" /></svg>;
+}
+
+export function ClockIcon({ size = 16, ...props }: IconProps) {
+  return <svg {...base(size)} {...props}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
+}
+
 export function NoteIcon({ size = 18, ...props }: IconProps) {
   return (
     <svg {...base(size)} {...props}>

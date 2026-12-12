@@ -34,7 +34,7 @@ import {
   normalizedDiagnosticPath,
   isDemoFilePath,
   isDemoImportPath,
-  commonParentDirectory,
+  uniqueImportPaths,
   parseCommandError,
   userFacingErrorMessage,
   userFacingErrorTitle,
@@ -58,6 +58,7 @@ import {
   BATCH_SELECTION_LIMIT,
   batchJobPhase,
   batchRunState,
+  batchSourceRoots,
   findRestorableBatch,
   nextBatchItemProgress,
   type BatchItemProgress,
@@ -68,6 +69,7 @@ import {
   type BatchJobItem,
   type BatchImportCandidate,
 } from "./components/BatchWorkspace";
+import { PAGE_SIZE } from "./components/ListPagination";
 import { ExportInspector } from "./components/ExportInspector";
 import { LibraryWorkspace, type LibrarySort } from "./components/LibraryWorkspace";
 import { INITIAL_CROSSHAIR, importCrosshair, type CrosshairEditorSession } from "./crosshairEditor";
@@ -83,7 +85,7 @@ import {
   ResultView,
   ValidationFailedView,
 } from "./components/TaskViews";
-import { AlertIcon, CloseIcon, FolderIcon } from "./icons";
+import { AlertIcon, ArrowIcon, CloseIcon, FolderIcon } from "./icons";
 import { TEXT } from "./i18n";
 import { useActivityLogController } from "./hooks/useActivityLogController";
 import { useAppearanceRuntime } from "./hooks/useAppearanceRuntime";
@@ -224,13 +226,15 @@ function App() {
   const [libraryMap, setLibraryMap] = useState("");
   const [libraryPlatform, setLibraryPlatform] = useState("");
   const [librarySort, setLibrarySort] = useState<LibrarySort>("recent");
+  const libraryPosition = useRef({ filter: "", page: 0, top: 0, focusIndex: -1 });
   const [savingArchiveNote, setSavingArchiveNote] = useState(false);
   const [batchNotice, setBatchNotice] = useState("");
   const [batchSources, setBatchSources] = useState<DemoSourcePreflight[]>([]);
   const [batchSelectedIds, setBatchSelectedIds] = useState<string[]>([]);
   const [batchReplaceSourceIds, setBatchReplaceSourceIds] = useState<string[]>([]);
   const [batchLedger, setBatchLedger] = useState<BatchLedger | null>(null);
-  const [batchProgressByItem, setBatchProgressByItem] = useState<Record<string, BatchItemProgress>>({});
+  const batchProgress = useRef<Record<string, BatchItemProgress>>({});
+  const readBatchProgress = useCallback((id: string) => batchProgress.current[id], []);
   const [batchInvocationActive, setBatchInvocationActive] = useState(false);
   const [batchStopPending, setBatchStopPending] = useState(false);
   const [batchStartingCandidates, setBatchStartingCandidates] = useState<BatchImportCandidate[]>([]);
@@ -270,7 +274,8 @@ function App() {
   }, [playedDemos]);
   const [overwriteConflict, setOverwriteConflict] = useState<OutputPreflight | null>(null);
   const [conversionStartPending, setConversionStartPending] = useState(false);
-  const [demoPreflightActive, setDemoPreflightActive] = useState(false);
+  const preflightCancelled = useRef(false);
+  const [preflightStopping, setPreflightStopping] = useState(false);
   const [demoPreflightProgress, setDemoPreflightProgress] = useState<DemoPreflightProgress | null>(null);
   const [duplicateDemoConflict, setDuplicateDemoConflict] = useState<DuplicateDemoConflictState | null>(null);
   const [closeOpen, setCloseOpen] = useState(false);
@@ -470,7 +475,7 @@ function App() {
   const numberFormat = useMemo(() => new Intl.NumberFormat(language === "zh" ? "zh-CN" : "en-US"), [language]);
   const isRepairing = repairingLibrary || Boolean(repairingManifest);
   const isMaintainingLibrary = isRepairing || importingArchives || Boolean(deletingManifest);
-  const isBusy = Boolean(releaseAction) || singleTask !== null || phase === "openingArchive" || isMaintainingLibrary || batchInvocationActive || demoPreflightActive || conversionStartPending;
+  const isBusy = Boolean(releaseAction) || singleTask !== null || phase === "openingArchive" || isMaintainingLibrary || batchInvocationActive || demoPreflightProgress !== null || conversionStartPending;
   isBusyRef.current = isBusy;
   const inspectorVisible = analysis !== null
     && (phase === "selecting" || singleTask === "conversion");
@@ -492,7 +497,7 @@ function App() {
     return batchSources.map((source) => {
       const sourceId = normalizedDiagnosticPath(source.sourcePath);
       const replacing = batchReplaceSources.has(sourceId);
-      const imported = importedBatchSources.has(sourceId) && !replacing;
+      const imported = (source.matches.some(isReusableDemoArchive) || importedBatchSources.has(sourceId)) && !replacing;
       return {
         id: sourceId,
         path: source.sourcePath,
@@ -508,17 +513,17 @@ function App() {
     });
   }, [batchReplaceSources, batchSources, importedBatchSources, words]);
   const batchJobs = useMemo<BatchJobItem[]>(() => {
+    if (activeSection !== "batch") return [];
     if (!batchLedger) {
       return batchStartingCandidates.map((candidate) => ({
         id: candidate.id,
         path: candidate.path,
         fileName: candidate.fileName,
         phase: "queued",
-        progress: null,
       }));
     }
     return batchLedger.items.map((item: BatchItem) => {
-      const transient = batchProgressByItem[item.itemId];
+      const transient = readBatchProgress(item.itemId);
       const phase = item.status === "completed"
         ? "completed"
         : item.status === "failed"
@@ -530,14 +535,13 @@ function App() {
         path: item.sourcePath,
         fileName: item.fileName,
         phase,
-        progress: phase === "completed" ? 1 : transient?.progress ?? null,
         startedAtMs: transient?.startedAtMs,
         finishedAtMs: finishedAt,
         error: item.error ? userFacingErrorMessage(item.error, language) : null,
         outputPath: item.manifestPath ?? null,
       };
     });
-  }, [batchLedger, batchProgressByItem, batchStartingCandidates, language]);
+  }, [activeSection, batchLedger, readBatchProgress, batchStartingCandidates, language]);
   const batchSummary = useMemo(() => {
     const items = batchLedger?.items;
     if (!items) return { total: batchStartingCandidates.length, completed: 0, failed: 0 };
@@ -682,7 +686,7 @@ function App() {
   useEffect(() => {
     const ready = new Set(batchCandidates.filter((candidate) => candidate.status === "ready").map((candidate) => candidate.id));
     setBatchSelectedIds((current) => {
-      const next = current.filter((id) => ready.has(id)).slice(0, BATCH_SELECTION_LIMIT);
+      const next = current.filter((id) => ready.has(id));
       return next.length === current.length && next.every((id, index) => id === current[index]) ? current : next;
     });
   }, [batchCandidates]);
@@ -893,57 +897,21 @@ function App() {
     }
   }
 
-  const preflightDemoSelection = useCallback(async (path: string) => {
-    if (!isDemoFilePath(path)) {
-      setGlobalError({ code: "invalid_demo_path", message: words.invalidDemo, path });
-      return;
-    }
-    if (!("__TAURI_INTERNALS__" in window) || libraryRoots.length === 0) {
-      await runAnalysis(path);
-      return;
-    }
-
-    setGlobalError(null);
-    setDemoPreflightActive(true);
-    setDemoPreflightProgress({ fileName: fileName(path) });
-    try {
-      const preflight = await invoke<DemoSourcePreflight>("preflight_demo_source", {
-        request: { path, libraryRoots },
-      });
-      setDemoPreflightActive(false);
-      setDemoPreflightProgress(null);
-      const reusableMatches = preflight.matches.filter(isReusableDemoArchive);
-      if (reusableMatches.length > 0) {
-        setDuplicateDemoConflict({
-          primary: { ...preflight, matches: reusableMatches },
-        });
-        return;
-      }
-      await runAnalysis(preflight.sourcePath);
-    } catch (reason) {
-      setGlobalError(parseCommandError(reason));
-    } finally {
-      setDemoPreflightActive(false);
-      setDemoPreflightProgress(null);
-    }
-  }, [libraryRoots, runAnalysis, words.invalidDemo]);
-
   function stageBatchSelections(
     selections: DemoSourcePreflight[],
     replaceSourceIds: string[],
     mergedSegments: number,
     relinkedDuplicates: number,
   ) {
+    ++batchGenerationRef.current;
+    batchIdRef.current = "";
     setBatchSources(selections);
     setBatchReplaceSourceIds(replaceSourceIds);
     setBatchSelectedIds(selections.map((source) => normalizedDiagnosticPath(source.sourcePath)));
     setBatchLedger(null);
-    setBatchProgressByItem({});
+    batchProgress.current = {};
     setBatchStartingCandidates([]);
     const notices = [
-      replaceSourceIds.length > 0
-        ? words.batchNoticeReplacing.replace("{count}", String(replaceSourceIds.length))
-        : "",
       mergedSegments > 0
         ? words.batchNoticeMergedSegments.replace("{count}", String(mergedSegments))
         : "",
@@ -955,83 +923,93 @@ function App() {
     dispatchLibraryWorkspace({ type: "navigate", section: "batch" });
   }
 
+  async function cancelPreflight() {
+    if (preflightCancelled.current) return;
+    preflightCancelled.current = true;
+    setPreflightStopping(true);
+    try {
+      await invoke("cancel_analysis");
+    } catch (reason) {
+      preflightCancelled.current = false;
+      setPreflightStopping(false);
+      setGlobalError(parseCommandError(reason));
+    }
+  }
+
   async function prepareDemoSelections(paths: string[]) {
-    if (paths.some((path) => !isDemoImportPath(path))) {
+    let uniquePaths = uniqueImportPaths(paths);
+    if (!uniquePaths.length || uniquePaths.length > BATCH_SELECTION_LIMIT || !uniquePaths.every(isDemoImportPath)) {
       setGlobalError({ code: "demo_selection_invalid", message: words.demoSelectionInvalid });
       return;
     }
-    if (paths.some((path) => !isDemoFilePath(path))) {
-      setGlobalError(null);
-      setDemoPreflightActive(true);
-      setDemoPreflightProgress({ fileName: paths.map(fileName).join(", "), extracting: true });
+    setGlobalError(null);
+    preflightCancelled.current = false;
+    setPreflightStopping(false);
+    async function prepare<T>(command: string, args: Record<string, unknown>, extracting = false) {
+      const events = new Channel<DemoPreflightProgress>();
+      let lastUpdate = -Infinity;
+      events.onmessage = (progress) => {
+        const now = performance.now();
+        if (now - lastUpdate < 80) return;
+        lastUpdate = now;
+        setDemoPreflightProgress({ ...progress, extracting });
+      };
+      setDemoPreflightProgress({ fileName: fileName(uniquePaths[0]), extracting, total: uniquePaths.length });
       try {
-        paths = await invoke<string[]>("prepare_demo_import", {
-          paths: [...new Map(paths.map((path) => [normalizedDiagnosticPath(path), path])).values()],
-        });
-      } catch (reason) {
-        setGlobalError(parseCommandError(reason));
-        return;
+        return await invoke<T>(command, { ...args, events });
       } finally {
-        setDemoPreflightActive(false);
-        setDemoPreflightProgress(null);
+        events.onmessage = () => {};
       }
     }
-    const uniquePaths = [...new Map(
-      paths
-        .filter(isDemoFilePath)
-        .map((path) => [normalizedDiagnosticPath(path), path] as const),
-    ).values()];
-    if (uniquePaths.length === 0 || uniquePaths.length > BATCH_SELECTION_LIMIT) {
-      setGlobalError({
-        code: "demo_selection_invalid",
-        message: words.demoSelectionInvalid,
-      });
-      return;
-    }
-    if (uniquePaths.length === 1) {
-      await preflightDemoSelection(uniquePaths[0]);
-      return;
-    }
-
-    setGlobalError(null);
-    setDemoPreflightActive(true);
     try {
-      setDemoPreflightProgress({ fileName: uniquePaths.map(fileName).join(", ") });
-      const selections = await invoke<DemoSourcePreflight[]>("preflight_demo_sources", {
+      if (uniquePaths.some((path) => !isDemoFilePath(path))) {
+        uniquePaths = uniqueImportPaths(await prepare<string[]>("prepare_demo_import", { paths: uniquePaths }, true));
+        if (preflightCancelled.current) return;
+      }
+      if (uniquePaths.length === 1 && !libraryRoots.length) {
+        setDemoPreflightProgress(null);
+        await runAnalysis(uniquePaths[0]);
+        return;
+      }
+      const selections = await prepare<DemoSourcePreflight[]>("preflight_demo_sources", {
         request: { paths: uniquePaths, libraryRoots },
       });
+      if (preflightCancelled.current) return;
+      if (uniquePaths.length === 1) {
+        const [source] = selections;
+        const matches = source.matches.filter(isReusableDemoArchive);
+        setDemoPreflightProgress(null);
+        if (matches.length) setDuplicateDemoConflict({ primary: { ...source, matches } });
+        else await runAnalysis(source.sourcePath);
+        return;
+      }
       const duplicateMatches: DemoSourcePreflight[] = [];
       const repairSourceIds: string[] = [];
       const mergedSegments = uniquePaths.length - selections.length;
       let relinkedDuplicates = 0;
-      for (const preflight of selections) {
+      const existing = selections.filter((source) => source.matches.length > 0);
+      for (const [index, preflight] of existing.entries()) {
         const key = normalizedDiagnosticPath(preflight.sourcePath);
         const reusableMatches = preflight.matches.filter(isReusableDemoArchive);
-        if (preflight.matches.length > 0) {
+        const match = preflight.matches[0];
+        if (!match.sourceAvailable || normalizedDiagnosticPath(match.sourcePath ?? "") !== key) {
+          setDemoPreflightProgress({ fileName: fileName(preflight.sourcePath), current: index + 1, total: existing.length, relinking: true });
           try {
             await invoke<ResolveArchiveSourceResult>("resolve_archive_source", {
-              request: {
-                manifestPath: preflight.matches[0].manifestPath,
-                demoPath: preflight.sourcePath,
-              },
+              request: { manifestPath: match.manifestPath, demoPath: preflight.sourcePath },
             });
             relinkedDuplicates += 1;
           } catch {
-            // Content deduplication remains valid even when an old or read-only
-            // archive cannot refresh its local source pointer.
+            // A read-only archive can still match even if its source pointer cannot be refreshed.
           }
+          if (preflightCancelled.current) return;
         }
         if (reusableMatches.length > 0) {
           duplicateMatches.push({ ...preflight, matches: reusableMatches });
-        } else if (preflight.matches.length > 0) {
+        } else {
           repairSourceIds.push(key);
         }
       }
-
-      if (selections.length === 0) {
-        return;
-      }
-
       if (duplicateMatches.length > 0) {
         setDuplicateDemoConflict({
           primary: duplicateMatches[0],
@@ -1047,13 +1025,13 @@ function App() {
         });
         return;
       }
-
       stageBatchSelections(selections, repairSourceIds, mergedSegments, relinkedDuplicates);
     } catch (reason) {
-      setGlobalError(parseCommandError(reason));
+      const error = parseCommandError(reason);
+      if (error.code !== "demo_import_cancelled") setGlobalError(error);
     } finally {
-      setDemoPreflightActive(false);
       setDemoPreflightProgress(null);
+      setPreflightStopping(false);
     }
   }
 
@@ -1159,6 +1137,8 @@ function App() {
     setGlobalError(null);
     setLibraryLoading(true);
     try {
+      // Show the first page promptly, then replace it with the final sorted scan.
+      let previewRemaining = previous.size ? 0 : PAGE_SIZE;
       const scans = await Promise.all(paths.map(async (root): Promise<DemoLibraryScan> => {
         const key = normalizedDiagnosticPath(root);
         const cached = previous.get(key);
@@ -1174,9 +1154,11 @@ function App() {
         let finished = false;
         const events = new Channel<DemoLibraryEntry[]>();
         events.onmessage = (entries) => {
-          if (finished || token !== libraryScanTokenRef.current) return;
+          if (finished || !previewRemaining || token !== libraryScanTokenRef.current) return;
+          const preview = entries.slice(0, previewRemaining);
+          previewRemaining -= preview.length;
           setLibraryScan((current) => token !== libraryScanTokenRef.current ? current : mergeLibraryScans([
-            { root, entries, skipped: [] },
+            { root, entries: preview, skipped: [] },
             ...(current ? [current] : []),
           ], paths[0]));
         };
@@ -1221,10 +1203,10 @@ function App() {
     if (outputs.length) await scanLibrary(withExportRoot(libraryRoots, ledger.libraryRoot), [...new Set(outputs)]);
   }
 
-  function applyBatchLedger(next: BatchLedger, generation: number, allowBatchSwitch = false) {
+  function applyBatchLedger(next: BatchLedger, generation: number) {
     if (generation !== batchGenerationRef.current) return;
     const activeBatchId = batchIdRef.current;
-    if (activeBatchId && activeBatchId !== next.batchId && !allowBatchSwitch) return;
+    if (activeBatchId && activeBatchId !== next.batchId) return;
     batchIdRef.current = next.batchId;
     setBatchLedger((current) => {
       if (!current || current.batchId !== next.batchId || next.revision > current.revision) return next;
@@ -1237,8 +1219,7 @@ function App() {
       const next = await invoke<BatchLedger>("read_batch_import", { request: { batchId } });
       applyBatchLedger(next, generation);
     } catch {
-      // The command that owns the batch will surface terminal errors. Event-time refreshes are
-      // best effort so a transient read cannot hide the live per-item event stream.
+      // Preserve the original command error if its checkpoint cannot be read.
     }
   }
 
@@ -1257,12 +1238,9 @@ function App() {
     if (batchIdRef.current && batchIdRef.current !== event.batchId) return;
     batchIdRef.current = event.batchId;
     switch (event.kind) {
-      case "itemTelemetry":
-        submitTelemetry(batchTelemetrySubmission(event.result));
-        break;
       case "started":
         recordActivityLog("info", "batch", `Batch ${event.batchId} started`);
-        void refreshBatchLedger(event.batchId, generation);
+        applyBatchLedger(event.ledger, generation);
         if (batchStopPendingRef.current) void requestBatchCancel(event.batchId, generation);
         break;
       case "itemPhase":
@@ -1270,13 +1248,7 @@ function App() {
           status: event.phase === "complete" ? "completed" : event.phase === "failed" ? "failed" : "running",
           phase: event.phase,
         });
-        setBatchProgressByItem((current) => ({
-          ...current,
-          [event.itemId]: {
-            ...(current[event.itemId] ?? { written: 0, estimated: 0 }),
-            startedAtMs: current[event.itemId]?.startedAtMs ?? Date.now(),
-          },
-        }));
+        batchProgress.current[event.itemId] ??= { written: 0, estimated: 0, startedAtMs: Date.now() };
         break;
       case "itemTask":
         if (event.task.kind === "log") {
@@ -1286,10 +1258,7 @@ function App() {
             `${event.itemId}: ${event.task.message}`,
           );
         }
-        setBatchProgressByItem((current) => {
-          const next = nextBatchItemProgress(current[event.itemId], event.task);
-          return next === current[event.itemId] ? current : { ...current, [event.itemId]: next };
-        });
+        batchProgress.current[event.itemId] = nextBatchItemProgress(batchProgress.current[event.itemId], event.task);
         break;
       case "itemCompleted":
         manifestCache.invalidate(event.manifestPath);
@@ -1301,15 +1270,10 @@ function App() {
           manifestPath: event.manifestPath,
           error: null,
         });
-        setBatchProgressByItem((current) => ({
-          ...current,
-          [event.itemId]: {
-            ...(current[event.itemId] ?? { written: 0, estimated: 0 }),
-            progress: 1,
-            finishedAtMs: Date.now(),
-          },
-        }));
-        void refreshBatchLedger(event.batchId, generation);
+        batchProgress.current[event.itemId] = {
+          ...(batchProgress.current[event.itemId] ?? { written: 0, estimated: 0 }),
+          finishedAtMs: Date.now(),
+        };
         break;
       case "itemFailed":
         recordActivityLog("error", "batch", `${event.itemId}: ${event.error.message || event.error.code}`);
@@ -1318,19 +1282,14 @@ function App() {
           phase: "failed",
           error: event.error,
         });
-        setBatchProgressByItem((current) => ({
-          ...current,
-          [event.itemId]: {
-            ...(current[event.itemId] ?? { written: 0, estimated: 0 }),
-            finishedAtMs: Date.now(),
-          },
-        }));
-        void refreshBatchLedger(event.batchId, generation);
+        batchProgress.current[event.itemId] = {
+          ...(batchProgress.current[event.itemId] ?? { written: 0, estimated: 0 }),
+          finishedAtMs: Date.now(),
+        };
         break;
       case "paused":
         recordActivityLog("warn", "batch", `Batch ${event.batchId} paused`);
         setBatchLedger((current) => current?.batchId === event.batchId ? { ...current, status: "paused" } : current);
-        void refreshBatchLedger(event.batchId, generation);
         break;
       case "finished":
         recordActivityLog(
@@ -1341,17 +1300,16 @@ function App() {
         setBatchLedger((current) => current?.batchId === event.batchId
           ? { ...current, status: event.failed > 0 ? "completedWithErrors" : "completed" }
           : current);
-        void refreshBatchLedger(event.batchId, generation);
         break;
     }
   }
 
   async function startBatchImport(candidateIds: string[]) {
-    if (singleTask || batchInvocationActive || candidateIds.length === 0) return;
+    if (isBusy || candidateIds.length === 0) return;
     let destination = libraryRoot;
     if (!destination) destination = (await chooseLibraryRoot()) ?? "";
     if (!destination) return;
-    const selected = new Set(candidateIds.slice(0, BATCH_SELECTION_LIMIT));
+    const selected = new Set(candidateIds);
     const candidates = batchCandidates.filter((candidate) => selected.has(candidate.id) && candidate.status === "ready");
     if (candidates.length !== selected.size) {
       setBatchSelectedIds(candidates.map((candidate) => candidate.id));
@@ -1366,107 +1324,84 @@ function App() {
       .filter((candidate) => batchReplaceSources.has(candidate.id))
       .map((candidate) => candidate.path);
 
+    await runBatchImport(candidates, (events) => invoke<BatchLedger>("start_batch_import", {
+      request: {
+        sourceRoots: batchSourceRoots(candidates.map((candidate) => candidate.path)),
+        libraryRoot: destination,
+        demoPaths: candidates.map((candidate) => candidate.path),
+        replaceDemoPaths,
+        settings: {
+          experimentalFastParse: settings.experimentalFastParse,
+          includeSuspicious: false,
+          fullRound: settings.fullRound,
+          side: settings.side,
+          maxRoundSeconds: settings.maxRoundSeconds,
+          exportVoice: settings.exportVoice,
+          exportCosmetics: settings.exportCosmetics,
+          exportStickers: settings.exportCosmetics,
+          exportCharms: settings.exportCosmetics,
+        },
+      },
+      events,
+    }));
+  }
+
+  async function resumeBatchImport(itemId?: string, retryFailed = Boolean(itemId)) {
+    if (isBusy || !batchLedger) return;
+    await runBatchImport([], (events) => invoke<BatchLedger>("resume_batch_import", {
+      request: { batchId: batchLedger.batchId, retryFailed, itemId: itemId ?? null },
+      events,
+    }), batchLedger);
+  }
+
+  async function runBatchImport(
+    candidates: BatchImportCandidate[],
+    execute: (events: Channel<BatchEvent>) => Promise<BatchLedger>,
+    prior?: BatchLedger,
+  ) {
     primeTaskSound();
     const generation = ++batchGenerationRef.current;
     batchStopPendingRef.current = false;
     batchCancelGenerationRef.current = -1;
     setBatchStopPending(false);
-    batchIdRef.current = "";
-    setBatchLedger(null);
-    setBatchProgressByItem({});
+    batchIdRef.current = prior?.batchId ?? "";
+    setBatchLedger(prior ?? null);
+    batchProgress.current = {};
     setBatchStartingCandidates(candidates);
     setBatchInvocationActive(true);
     setGlobalError(null);
     const events = new Channel<BatchEvent>();
-    events.onmessage = (event) => handleBatchEvent(event, generation);
+    let settled = false;
+    events.onmessage = (event) => {
+      if (event.kind === "itemTelemetry") submitTelemetry(batchTelemetrySubmission(event.result));
+      else if (!settled) handleBatchEvent(event, generation);
+    };
     try {
-      const next = await invoke<BatchLedger>("start_batch_import", {
-        request: {
-          sourceRoot: commonParentDirectory(candidates.map((candidate) => candidate.path)),
-          libraryRoot: destination,
-          demoPaths: candidates.map((candidate) => candidate.path),
-          replaceDemoPaths,
-          settings: {
-            experimentalFastParse: settings.experimentalFastParse,
-            includeSuspicious: false,
-            fullRound: settings.fullRound,
-            side: settings.side,
-            maxRoundSeconds: settings.maxRoundSeconds,
-            exportVoice: settings.exportVoice,
-            exportCosmetics: settings.exportCosmetics,
-            exportStickers: settings.exportCosmetics,
-            exportCharms: settings.exportCosmetics,
-          },
-        },
-        events,
-      });
+      const next = await execute(events);
+      settled = true;
       if (generation !== batchGenerationRef.current) return;
-      applyBatchLedger(next, generation, true);
+      applyBatchLedger(next, generation);
       setBatchSelectedIds([]);
       setBatchReplaceSourceIds([]);
       if (next.status === "paused") playTaskSound("stopped");
       else if (next.items.some((item) => item.status === "failed")) playTaskSound("failure");
       else playTaskSound("success");
-      await refreshBatchLibrary(next);
+      await refreshBatchLibrary(next, prior);
       if (next.status === "completed") {
         finishBatchWorkspace(next.items.filter((item) => item.status === "completed").length);
       }
     } catch (reason) {
+      settled = true;
       if (generation !== batchGenerationRef.current) return;
       setGlobalError(parseCommandError(reason));
       playTaskSound("failure");
       if (batchIdRef.current) await refreshBatchLedger(batchIdRef.current, generation);
     } finally {
       if (generation === batchGenerationRef.current) {
+        ++batchGenerationRef.current;
         batchStopPendingRef.current = false;
         setBatchStopPending(false);
         setBatchStartingCandidates([]);
-        setBatchInvocationActive(false);
-      }
-    }
-  }
-
-  async function resumeBatchImport(itemId?: string) {
-    if (batchInvocationActive || !batchLedger) return;
-    primeTaskSound();
-    const generation = ++batchGenerationRef.current;
-    batchStopPendingRef.current = false;
-    batchCancelGenerationRef.current = -1;
-    setBatchStopPending(false);
-    setBatchInvocationActive(true);
-    setBatchProgressByItem({});
-    setGlobalError(null);
-    const batchId = batchLedger.batchId;
-    batchIdRef.current = batchId;
-    const events = new Channel<BatchEvent>();
-    events.onmessage = (event) => handleBatchEvent(event, generation);
-    try {
-      const next = await invoke<BatchLedger>("resume_batch_import", {
-        request: {
-          batchId,
-          retryFailed: Boolean(itemId),
-          itemId: itemId ?? null,
-        },
-        events,
-      });
-      if (generation !== batchGenerationRef.current) return;
-      applyBatchLedger(next, generation);
-      if (next.status === "paused") playTaskSound("stopped");
-      else if (next.items.some((item) => item.status === "failed")) playTaskSound("failure");
-      else playTaskSound("success");
-      await refreshBatchLibrary(next, batchLedger);
-      if (next.status === "completed") {
-        finishBatchWorkspace(next.items.filter((item) => item.status === "completed").length);
-      }
-    } catch (reason) {
-      if (generation !== batchGenerationRef.current) return;
-      setGlobalError(parseCommandError(reason));
-      playTaskSound("failure");
-      await refreshBatchLedger(batchId, generation);
-    } finally {
-      if (generation === batchGenerationRef.current) {
-        batchStopPendingRef.current = false;
-        setBatchStopPending(false);
         setBatchInvocationActive(false);
       }
     }
@@ -1504,13 +1439,13 @@ function App() {
   function finishBatchWorkspace(completed = 0) {
     batchIdRef.current = "";
     setBatchLedger(null);
-    setBatchProgressByItem({});
+    batchProgress.current = {};
     setBatchStartingCandidates([]);
     setBatchSources([]);
     setBatchNotice("");
     setBatchSelectedIds([]);
     setBatchReplaceSourceIds([]);
-    dispatchLibraryWorkspace({ type: "navigate", section: "library" });
+    dispatchLibraryWorkspace({ type: "batchFinished" });
     if (completed > 0) {
       setLibraryNotice(words.batchImportCompleted.replace("{count}", String(completed)));
     }
@@ -1557,7 +1492,7 @@ function App() {
       void runManifest(paths[0]);
       return;
     }
-    if (paths.length === 0 || paths.length > BATCH_SELECTION_LIMIT || !paths.every(isDemoImportPath)) {
+    if (paths.length === 0 || !paths.every(isDemoImportPath)) {
       setGlobalError({
         code: "demo_selection_invalid",
         message: words.demoDropInvalid,
@@ -1608,7 +1543,17 @@ function App() {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "o") return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('[role="dialog"]')) return;
+      if (event.key.toLowerCase() === "f") {
+        const search = document.querySelector<HTMLInputElement>(".workspace-search input");
+        if (search) {
+          event.preventDefault();
+          search.focus();
+          search.select();
+        }
+        return;
+      }
+      if (event.key.toLowerCase() !== "o") return;
       if (isBusy || overwriteConflict || duplicateDemoConflict || closeOpen) return;
       event.preventDefault();
       if (event.shiftKey) void chooseManifest();
@@ -1618,20 +1563,10 @@ function App() {
     return () => window.removeEventListener("keydown", handleShortcut);
   });
 
-  async function chooseDemo(initialPath = "") {
+  async function chooseDemos(initialPath = "") {
     if (isBusy) return;
     try {
       const paths = await invoke<string[] | null>("choose_demos", { initialPath: initialPath || null });
-      if (paths?.length) await prepareDemoSelections(paths);
-    } catch (reason) {
-      setGlobalError(parseCommandError(reason));
-    }
-  }
-
-  async function chooseDemos() {
-    if (isBusy) return;
-    try {
-      const paths = await invoke<string[] | null>("choose_demos", { initialPath: null });
       if (paths?.length) await prepareDemoSelections(paths);
     } catch (reason) {
       setGlobalError(parseCommandError(reason));
@@ -2626,11 +2561,13 @@ function App() {
 
 
   return (
-    <div className="app-shell" data-has-workspace-background={workspaceBackground ? "true" : undefined}>
+    <div className={`app-shell${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`} data-has-workspace-background={workspaceBackground ? "true" : undefined}>
       {workspaceBackground ? <WorkspaceBackgroundImage image={workspaceBackground} crop={backgroundCrop} /> : null}
       <AppChrome
         words={words}
         appVersion={appVersion}
+        collapsed={sidebarCollapsed}
+        onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
         onOpenGithub={() => void openExternal("https://github.com/unicbm/demotracer")}
         onRequestClose={() => void requestWindowClose()}
       />
@@ -2641,6 +2578,7 @@ function App() {
         <AppSidebar
           words={words}
           busy={isBusy}
+          batchRunning={batchInvocationActive}
           importActive={activeSection === "batch"}
           libraryActive={activeSection === "library"}
           analysisActive={activeSection === "analysis"}
@@ -2652,7 +2590,7 @@ function App() {
           updateLabel={updateDialogProgressActive ? updateDialogStatus : words.releaseDownloadUpdate}
           onOpenUpdate={() => setUpdateDialogOpen(true)}
           onOpenImport={() => {
-            if (batchInvocationActive || canResumeBatch || hasRetryableBatchJobs) {
+            if (batchSources.length || batchInvocationActive || canResumeBatch || hasRetryableBatchJobs) {
               dispatchLibraryWorkspace({ type: "navigate", section: "batch" });
             } else {
               void chooseDemos();
@@ -2669,14 +2607,25 @@ function App() {
           <div className="error-strip system-feedback-toast" role="alert" aria-live="assertive">
             <AlertIcon size={17} />
             <div>
-              <span className="system-feedback-heading"><strong>{userFacingErrorTitle(globalError, language)}</strong><code title={globalError.message}>{globalError.code}</code></span>
+              <span className="system-feedback-heading"><strong>{userFacingErrorTitle(globalError, language)}</strong>{globalError.path ? <code title={globalError.path}>{fileName(globalError.path)}</code> : null}</span>
               <span>{userFacingErrorMessage(globalError, language)}</span>
             </div>
             <button className="icon-button" type="button" onClick={() => setGlobalError(null)} aria-label={words.dismiss}><CloseIcon size={15} /></button>
           </div>
         ) : null}
 
-        {!demoPreflightProgress && singleTask && !singleTaskPanelOpen ? (
+        {demoPreflightProgress ? (
+          <div className="background-task-strip import-progress">
+            <i aria-hidden="true" />
+            <strong>{demoPreflightProgress.extracting ? words.decompressingTitle : demoPreflightProgress.relinking
+              ? words.importRelinking : demoPreflightProgress.current ? words.preflightCheckingArchive : words.preflightTask}</strong>
+            <code role="status" title={demoPreflightProgress.fileName}>{demoPreflightProgress.fileName}</code>
+            <span>{demoPreflightProgress.current ? `${demoPreflightProgress.current} / ${demoPreflightProgress.total}` : ""}</span>
+            <button className="text-button" type="button" disabled={preflightStopping} onClick={() => void cancelPreflight()}>
+              {preflightStopping ? words.stoppingAnalysis : words.cancel}
+            </button>
+          </div>
+        ) : singleTask && !singleTaskPanelOpen ? (
           <button
             className="background-task-strip batch-task-return"
             type="button"
@@ -2693,7 +2642,7 @@ function App() {
             type="button"
             onClick={() => dispatchLibraryWorkspace({ type: "navigate", section: "batch" })}
           >
-            <i aria-hidden="true" />
+            {batchInvocationActive ? <i aria-hidden="true" /> : <ArrowIcon size={15} />}
             <strong>{words.batchImportTask}</strong>
             <code>{batchInvocationActive
               ? words.batchRemaining.replace("{count}", String(batchActiveCount))
@@ -2805,9 +2754,9 @@ function App() {
             onConverterChange={updateSettings}
             onPlaybackChange={(patch) => setPlaybackPreset((current) => ({ ...current, ...patch }))}
           />
-        ) : activeSection === "batch" || activeSection === "library" ? (
-          <>
+        ) : activeSection === "library" ? (
             <LibraryWorkspace
+              positionRef={libraryPosition}
               playedDemos={playedDemos}
               onSetPlayed={(entry, played) => setPlayedDemos((current) => setDemoPlayed(current, entry.demoSha256, played, Date.now()))}
               words={words}
@@ -2848,16 +2797,18 @@ function App() {
               onReparseEntry={(entry: DemoLibraryEntry) => setReparseTarget({ kind: "library", entry })}
               onDeleteEntry={setArchiveDeleteTarget}
             />
-            {activeSection === "batch" ? <BatchWorkspace
+        ) : activeSection === "batch" ? (
+            <BatchWorkspace
               words={words}
               language={language}
               notice={batchNotice}
               candidates={batchCandidates}
               selectedCandidateIds={batchSelectedIds}
               runState={currentBatchRunState}
-              startDisabled={singleTask !== null}
+              startDisabled={isBusy}
               canResume={canResumeBatch}
               jobs={batchJobs}
+              readProgress={readBatchProgress}
               summary={batchSummary}
               soundNotifications={localEnvironment.soundNotifications}
               exportCosmetics={batchCosmeticSettings.exportCosmetics}
@@ -2876,12 +2827,11 @@ function App() {
               onResume={() => void resumeBatchImport()}
               onStop={() => void stopBatchImport()}
               onFinish={() => finishBatchWorkspace(batchSummary.completed)}
-              onRetryJob={(jobId) => void resumeBatchImport(jobId)}
+              onRetryJob={(jobId) => void resumeBatchImport(jobId, true)}
               onOpenArchive={(job) => {
                 if (job.outputPath) void runManifest(job.outputPath);
               }}
-            /> : null}
-          </>
+            />
         ) : (
           <>
         {phase === "openingArchive" ? <OpeningArchiveView words={words} manifestName={fileName(openingArchivePath)} /> : null}
@@ -2935,7 +2885,7 @@ function App() {
           />
         ) : null}
         {phase === "analysisFailed" ? (
-          <AnalysisFailedView words={words} error={analysisError} retryButtonRef={retryButtonRef} onRetry={() => void runAnalysis(sourcePath)} onChangeDemo={() => void chooseDemo(sourcePath)} />
+          <AnalysisFailedView words={words} error={analysisError} retryButtonRef={retryButtonRef} onRetry={() => void runAnalysis(sourcePath)} onChangeDemo={() => void chooseDemos(sourcePath)} />
         ) : null}
         {selectingView}
         {phase === "validationFailed" ? (
@@ -2959,19 +2909,7 @@ function App() {
           </>
         )}
         </Suspense>
-        {demoPreflightProgress ? (
-          <SingleTaskPanel
-            words={words}
-            task={demoPreflightProgress.extracting ? "extracting" : "preflight"}
-            sourcePath={demoPreflightProgress.fileName}
-            elapsedSeconds={0}
-            progress={progress}
-            outputRoot=""
-            cancelPending={false}
-            onCancelAnalysis={() => undefined}
-            onMinimize={() => undefined}
-          />
-        ) : singleTask && singleTaskPanelOpen ? (
+        {singleTask && singleTaskPanelOpen ? (
           <SingleTaskPanel
             words={words}
             task={singleTask}
@@ -3093,6 +3031,11 @@ function App() {
           conflict={duplicateDemoConflict}
           initialFocusRef={openExistingArchiveRef}
           onDismiss={() => setDuplicateDemoConflict(null)}
+          onSkipExisting={() => {
+            const batch = duplicateDemoConflict.batch!;
+            setDuplicateDemoConflict(null);
+            stageBatchSelections(batch.selections.filter((item) => item.matches.length === 0), [], batch.mergedSegments, batch.relinkedDuplicates);
+          }}
           onAnalyzeAgain={(conflict) => {
             setDuplicateDemoConflict(null);
             if (conflict.batch) {

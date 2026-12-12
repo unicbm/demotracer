@@ -6,8 +6,22 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeBatchItemCount, batchJobPhase, batchRunState, findRestorableBatch, nextBatchItemProgress } from "./batchSession.ts";
+import { activeBatchItemCount, batchJobPhase, batchRunState, batchSourceRoots, changeBatchSelection, findRestorableBatch, nextBatchItemProgress } from "./batchSession.ts";
 import type { BatchLedger } from "./types.ts";
+
+test("each folder in a mixed archive, drive and network selection is preserved", () => {
+  assert.deepEqual(batchSourceRoots([
+    "C:/cache/demo1.dem", "C:/cache/demo2.dem", "D:\\demo.dem", "\\\\nas\\share\\demo.dem.zst",
+  ]), ["C:/cache/", "D:\\", "\\\\nas\\share\\"]);
+});
+
+test("filtered selection changes leave all other pages untouched", () => {
+  const selected = new Set(Array.from({ length: 1024 }, (_, i) => String(i)));
+  const visible = ["0", "56", "1023"];
+  const remaining = changeBatchSelection(selected, visible, false);
+  assert.equal(remaining.length, 1021);
+  assert.deepEqual(new Set(changeBatchSelection(new Set(remaining), visible, true)), selected);
+});
 
 function ledger(status: BatchLedger["status"], itemStatuses: BatchLedger["items"][number]["status"][]): BatchLedger {
   return {

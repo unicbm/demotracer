@@ -30,6 +30,7 @@ export function SwitchControl({
       disabled={disabled}
       aria-label={label}
       size="md"
+      withThumbIndicator={false}
       onChange={(event) => onChange(event.currentTarget.checked)}
     />
   );

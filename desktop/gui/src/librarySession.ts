@@ -90,6 +90,7 @@ export interface LibraryWorkspaceState {
 
 export type LibraryWorkspaceAction =
   | { type: "navigate"; section: WorkspaceSection }
+  | { type: "batchFinished" }
   | { type: "clear" }
   | { type: "open"; archive: ManifestArchive; restored?: StoredLibrarySession | null }
   | { type: "replaceArchive"; archive: ManifestArchive }
@@ -133,6 +134,8 @@ export function libraryWorkspaceReducer(
   switch (action.type) {
     case "navigate":
       return { ...state, activeSection: action.section };
+    case "batchFinished":
+      return state.activeSection === "batch" ? { ...state, activeSection: "library" } : state;
     case "clear":
       return { ...EMPTY_LIBRARY_WORKSPACE };
     case "open": {

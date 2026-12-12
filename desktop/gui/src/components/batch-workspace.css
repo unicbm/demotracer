@@ -5,283 +5,172 @@
  *--------------------------------------------------------------------------------------------*/
 
 .batch-workspace {
-  position: absolute;
-  z-index: 18;
-  top: 10px;
-  right: 10px;
+  --batch-columns: 3.4em minmax(0, 1.8fr) minmax(0, 1fr) minmax(11em, .9fr);
   display: flex;
   flex-direction: column;
-  width: min(500px, calc(100% - 20px));
-  max-height: calc(100% - 20px);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  background: var(--surface-raised);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--media-shadow-ink) 22%, transparent);
-}
-
-.batch-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: none;
-  min-height: 52px;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
-  gap: var(--space-3);
-  border-bottom: 1px solid var(--divider);
-}
-
-.batch-heading-actions {
-  display: flex;
-  align-items: center;
-}
-
-.batch-heading h1 {
-  margin: 0;
-  font-size: var(--type-section);
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-
-.batch-heading-actions { gap: 5px; }
-.batch-heading-actions .quiet-button { min-height: 32px; padding: 0 9px; }
-.batch-heading-actions .icon-button { width: 32px; height: 32px; }
-
-.batch-notice {
-  margin: 0 var(--space-4);
-  padding: var(--space-2) 0;
-  color: var(--text-secondary);
-  border-bottom: 1px solid var(--divider);
-  font-size: var(--type-tiny);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.batch-content {
-  min-height: 0;
-  padding: var(--space-2) var(--space-4);
-  overflow: auto;
-}
-
-.batch-candidate-pane,
-.batch-control-pane,
-.batch-settings,
-.batch-monitor {
-  min-width: 0;
-  min-height: 0;
-}
-
-.batch-candidate-pane { display: grid; grid-template-rows: auto auto; }
-.batch-control-pane { display: grid; align-content: start; }
-
-.batch-section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 32px;
-  gap: var(--space-3);
-}
-
-.batch-section-heading > strong { font-size: var(--type-support); font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
-.batch-section-heading > div { display: flex; align-items: center; gap: 9px; }
-.batch-section-heading .text-button { min-height: 26px; padding: 0 2px; font-size: var(--type-tiny); }
-.batch-section-heading .text-button:disabled { color: var(--text-tertiary); }
-
-.batch-candidate-list {
-  border-top: 1px solid var(--divider);
-  border-bottom: 1px solid var(--divider);
-}
-
-.batch-candidate {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) auto;
-  align-items: center;
-  min-height: 40px;
-  padding: 7px 5px;
-  gap: 9px;
-  border-bottom: 1px solid var(--divider);
-  cursor: pointer;
-  transition: background 120ms ease;
-}
-
-.batch-candidate:last-child { border-bottom: 0; }
-.batch-candidate:hover { background: var(--hover-row); }
-.batch-candidate.is-selected:hover { background: var(--selected-row); }
-
-.batch-candidate.is-imported {
-  cursor: default;
-  opacity: .58;
-}
-
-.batch-candidate > input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.batch-candidate-check {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  color: white;
-  background: var(--workspace);
-  border: 1px solid var(--divider-strong);
-  border-radius: var(--radius-xs);
-}
-
-.batch-candidate.is-selected .batch-candidate-check {
-  background: var(--trace);
-  border-color: var(--trace);
-}
-
-.batch-candidate:focus-within {
-  outline: 2px solid color-mix(in srgb, var(--trace) 45%, transparent);
-  outline-offset: -2px;
-}
-
-.batch-candidate-copy { display: grid; min-width: 0; gap: 3px; }
-.batch-candidate-copy strong { overflow: hidden; font-size: var(--type-support); font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
-.batch-candidate-copy small { color: var(--text-secondary); font-size: var(--type-caption); }
-.batch-candidate-size { color: var(--text-secondary); font-size: var(--type-tiny); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-.batch-settings {
-  padding: var(--space-2) 0 6px;
-}
-
-.batch-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 38px;
-  gap: 14px;
-}
-
-.batch-toggle-row > label {
-  display: flex;
   flex: 1;
-  align-items: center;
-  align-self: stretch;
-  cursor: pointer;
-  color: var(--text-secondary);
-  font-size: var(--type-support);
-}
-.batch-toggle-row:has(input:disabled) > label { cursor: default; }
-
-.batch-toggle-list { display: grid; }
-.batch-toggle-row .app-switch { flex: none; }
-
-.batch-monitor {
-  display: grid;
-  grid-template-rows: auto auto auto;
-  padding-top: 6px;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--space-6);
+  font-variant-numeric: tabular-nums;
+  container: batch / inline-size;
 }
 
-.batch-progress-summary {
+.batch-workspace:has(.batch-job) {
+  --batch-columns: 3.4em minmax(0, 1.8fr) minmax(0, 1fr) minmax(17em, 1.25fr);
+}
+
+.batch-heading, .batch-heading-actions, .batch-tools, .batch-footer,
+.batch-job-state, .batch-size {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--text-tertiary);
-  font-size: var(--type-caption);
-  font-variant-numeric: tabular-nums;
+  gap: var(--space-3);
 }
 
-.batch-progress-summary b { color: inherit; font-weight: var(--weight-bold); }
-.batch-progress-summary .is-failed { color: var(--danger); }
-
-.batch-overall-progress,
-.batch-job-progress {
-  height: 2px;
-  overflow: hidden;
-  background: var(--surface-subtle);
-  border-radius: var(--radius-pill);
-}
-
-.batch-overall-progress > span,
-.batch-job-progress > span {
+.batch-heading, .batch-tools, .batch-footer { flex: none; flex-wrap: wrap; }
+.batch-heading { margin-bottom: var(--space-4); color: var(--text-secondary); }
+.batch-heading h1 { color: var(--text-primary); }
+.batch-heading-actions { margin-left: auto; gap: var(--space-1); }
+.batch-heading .batch-size { color: var(--text-tertiary); }
+.batch-notice { font-size: var(--type-detail); color: var(--text-secondary); margin-bottom: var(--space-3); }
+.batch-tools { margin-bottom: var(--space-4); gap: var(--space-2); }
+.batch-tools .workspace-search { flex: 1; min-width: 12em; }
+.batch-tools .text-button { padding-inline: var(--space-2); }
+.batch-tools .text-button:disabled { color: var(--text-disabled); }
+.batch-tools .secondary-button[aria-pressed="true"] { color: var(--danger); background: var(--danger-soft); }
+.batch-workspace progress {
   display: block;
-  height: 100%;
-  background: var(--trace);
-  transition: width 180ms ease;
+  flex: 1;
+  height: 6px;
+  min-width: 3em;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+  accent-color: var(--accent);
+}
+.batch-workspace progress::-webkit-progress-bar { background: var(--surface-muted); }
+.batch-workspace progress::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-pill); }
+.batch-tools > progress { margin-block: var(--space-2); }
+
+.batch-columns, .batch-candidate, .batch-job {
+  display: grid;
+  grid-template-columns: var(--batch-columns);
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-right: var(--space-4);
 }
 
-.batch-job-list { padding-top: var(--space-1); }
-
-.batch-job {
-  display: grid;
-  grid-template-columns: 19px minmax(0, 1fr) auto;
-  align-items: start;
-  min-height: 56px;
-  padding: 9px var(--space-1);
-  gap: var(--space-2);
+.batch-columns, .batch-list { scrollbar-gutter: stable; overflow-y: auto; }
+.batch-columns {
+  flex: none;
+  min-height: max(38px, 2.5em);
+  color: var(--text-secondary);
+  font-weight: var(--weight-medium);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  border-bottom: 1px solid var(--divider-strong);
+}
+.batch-columns > span { font-size: var(--type-detail); }
+.batch-columns > :last-child { text-align: right; }
+.batch-columns > :first-child, .batch-candidate > :first-child, .batch-job > :first-child { justify-self: center; }
+.batch-list {
+  min-height: 0;
+  overscroll-behavior: contain;
   border-bottom: 1px solid var(--divider);
 }
-
-.batch-job-state {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  margin-top: 1px;
-  color: var(--trace);
-  border: 1px solid var(--divider-strong);
-  border-radius: var(--radius-circle);
+.batch-candidate, .batch-job {
+  min-height: max(46px, 3.2em);
+  border-bottom: 1px solid var(--row-divider);
+  transition: background-color var(--duration-fast) ease;
 }
-
-.batch-job-state > i { width: 5px; height: 5px; background: currentColor; border-radius: var(--radius-circle); }
-.batch-job.is-completed .batch-job-state { color: var(--success); border-color: color-mix(in srgb, var(--success) 50%, var(--divider)); }
-.batch-job.is-failed .batch-job-state { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, var(--divider)); }
-.batch-job-main { min-width: 0; }
-.batch-job-main > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.batch-job-main > header strong { overflow: hidden; font-size: var(--type-tiny); text-overflow: ellipsis; white-space: nowrap; }
-.batch-job-main > header span { color: var(--text-tertiary); font-size: var(--type-caption); white-space: nowrap; }
-.batch-job-progress { margin-top: 7px; }
-.batch-job-progress.is-indeterminate > span { width: 34%; animation: batch-indeterminate 1.2s ease-in-out infinite; }
-.batch-job-meta { display: flex; align-items: center; margin-top: var(--space-1); gap: 7px; color: var(--text-tertiary); font-size: var(--type-caption); }
-.batch-job-error { margin: 5px 0 0; color: var(--danger); font-size: var(--type-caption); line-height: 1.35; }
-.batch-job-actions { display: flex; justify-content: flex-end; min-width: 48px; }
-.batch-job-actions:empty { min-width: 0; }
-.batch-job-actions .quiet-button { min-height: 26px; padding: 0 6px; font-size: var(--type-caption); }
-
-.batch-empty {
+.batch-list > :last-child { border-bottom: none; }
+.batch-workspace :is(.batch-candidate, .batch-columns) > input {
   display: grid;
-  place-items: center;
-  min-height: 72px;
-  color: var(--text-tertiary);
-  font-size: var(--type-tiny);
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--text-tertiary);
+  border-radius: var(--radius-xs);
+  background: var(--surface-raised);
+  transition: background-color var(--duration-fast), border-color var(--duration-fast);
 }
+.batch-workspace :is(.batch-candidate, .batch-columns) > input:is(:checked, :indeterminate) {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.batch-workspace input[type="checkbox"]:checked::after {
+  content: "";
+  width: 6px;
+  height: 10px;
+  transform: translateY(-1px) rotate(45deg);
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+}
+.batch-workspace input[type="checkbox"]:indeterminate::after { content: ""; width: 10px; height: 2px; background: var(--on-accent); }
+.batch-workspace :is(.batch-candidate, .batch-columns) > input:focus-visible { outline-offset: 1px; }
+.batch-workspace input[type="checkbox"]:disabled { opacity: .45; }
+.batch-candidate:hover input:not(:disabled) { box-shadow: 0 0 0 3px var(--accent-soft); }
+.batch-candidate:has(:disabled) { color: var(--text-tertiary); cursor: default; }
+.batch-candidate:has(:checked) { background: color-mix(in srgb, var(--accent) 4%, var(--surface-raised)); }
+.batch-candidate:hover, .batch-job:hover { background: var(--hover-row); }
+.batch-candidate:has(:checked):hover, .batch-job.is-active { background: var(--accent-soft); }
+.batch-candidate:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.batch-folder { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.batch-folder svg { flex: none; color: var(--text-tertiary); }
+.batch-file-name span, .batch-folder bdi { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.batch-file-name { display: flex; min-width: 0; font-weight: var(--weight-regular); }
+.batch-file-name span:last-child { flex-shrink: 0; max-width: 100%; }
+.batch-size, .batch-folder, .batch-job-state { font-size: var(--type-detail); color: var(--text-secondary); }
+.batch-size, .batch-job-state { justify-content: flex-end; white-space: nowrap; }
+.batch-size small { font-size: inherit; color: var(--warning); }
+.batch-job { color: var(--text-tertiary); }
+.batch-job .batch-file-name { color: var(--text-primary); }
+.batch-job-state time { min-width: 4.5ch; text-align: right; }
+.batch-job-state progress { max-width: 10em; }
+.batch-job-state .quiet-button { min-height: 32px; padding: 0 var(--space-2); color: var(--accent); font-size: inherit; }
+.batch-job.is-active .batch-job-state { color: var(--accent-text); }
+.batch-job.is-active { box-shadow: inset 3px 0 var(--accent); }
+.batch-state-label { display: inline-flex; align-items: center; gap: 6px; font-weight: var(--weight-medium); }
+.batch-job.is-active .batch-state-label::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: var(--radius-circle); }
+.batch-job.is-queued .batch-state-label { color: var(--text-tertiary); font-weight: var(--weight-regular); }
+.batch-job.is-completed .batch-state-label { color: var(--success); }
+.batch-failed { background: var(--danger-soft); border-radius: var(--radius-sm); padding: 2px var(--space-2); font-size: var(--type-detail); }
+.batch-failed, .batch-job.is-failed .batch-state-label, .batch-job-error { color: var(--danger); }
+.batch-job-error { grid-column: 2 / -1; font-size: var(--type-detail); padding-bottom: var(--space-2); overflow-wrap: anywhere; }
+.batch-empty { padding: var(--space-8); text-align: center; color: var(--text-secondary); }
+.batch-workspace .library-pagination { flex: none; border: none; margin: 0; }
 
 .batch-footer {
-  flex: none;
-  display: flex;
-  align-items: center;
   justify-content: flex-end;
-  min-height: 56px;
-  padding: var(--space-2) 10px var(--space-2) 14px;
-  gap: var(--space-3);
-  background: var(--surface-subtle);
-  border-top: 1px solid var(--divider);
+  padding-top: var(--space-4);
+  gap: var(--space-4);
 }
-
-.batch-footer button { min-width: 146px; }
-
-@keyframes batch-indeterminate {
-  from { transform: translateX(-110%); }
-  to { transform: translateX(300%); }
+.batch-options {
+  margin-right: auto;
+  display: grid;
+  grid-template-columns: repeat(3, auto auto);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
 }
+.batch-options label[for] { padding-block: var(--space-2); }
+.batch-options .app-switch:not(:last-child) { margin-right: var(--space-4); }
+.batch-footer > button { min-height: 40px; padding-inline: var(--space-5); }
 
-@media (max-width: 620px) {
-  .batch-workspace { top: 6px; right: 6px; width: calc(100% - 12px); max-height: calc(100% - 12px); }
-  .batch-heading-actions .quiet-button { width: 32px; padding: 0; overflow: hidden; color: transparent; gap: 0; }
-  .batch-heading-actions .quiet-button svg { flex: 0 0 auto; color: var(--text-primary); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .batch-job-progress.is-indeterminate > span { animation: none; }
-  .batch-overall-progress > span,
-  .batch-job-progress > span,
-  .batch-candidate { transition: none; }
+@container batch (width < 51em) {
+  .batch-heading, .batch-tools { margin-bottom: var(--space-2); }
+  .batch-candidate, .batch-job { min-height: 2.6em; }
+  .batch-footer { padding-top: var(--space-2); gap: var(--space-2); }
+  .batch-heading .batch-size { display: none; }
+  .batch-heading-actions { gap: 0; }
+  .batch-heading-actions button { padding-inline: var(--space-2); }
+  .batch-folder, .batch-columns > :nth-child(3) { display: none; }
+  .batch-columns, .batch-candidate, .batch-job { grid-template-columns: 2.4em minmax(0, 1fr) auto; gap: var(--space-2); }
+  .batch-options { font-size: var(--type-detail); }
+  .batch-options .app-switch:not(:last-child) { margin-right: 0; }
+  .batch-job-state progress { width: 4em; }
 }

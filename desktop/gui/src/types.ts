@@ -665,7 +665,7 @@ export interface BatchTaskTelemetry {
 
 export type BatchEvent =
   | { kind: "itemTelemetry"; batchId: string; itemId: string; result: BatchTaskTelemetry }
-  | { kind: "started"; batchId: string; total: number }
+  | { kind: "started"; batchId: string; ledger: BatchLedger }
   | { kind: "itemPhase"; batchId: string; itemId: string; phase: BatchItemPhase }
   | { kind: "itemTask"; batchId: string; itemId: string; task: TaskEvent }
   | {

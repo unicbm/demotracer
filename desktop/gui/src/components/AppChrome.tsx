@@ -14,10 +14,12 @@ import {
   MaximizeIcon,
   MinimizeIcon,
   NoteIcon,
-  PlusIcon,
+  ImportIcon,
+  TraceMark,
   AnalysisIcon,
   RestoreIcon,
   MenuIcon,
+  SlidersIcon,
   ToolsIcon,
 } from "../icons";
 import type { TextDictionary } from "../i18n";
@@ -25,6 +27,8 @@ import type { TextDictionary } from "../i18n";
 interface AppChromeProps {
   words: TextDictionary;
   appVersion: string;
+  collapsed: boolean;
+  onToggleSidebar: () => void;
   onOpenGithub: () => void;
   onRequestClose: () => void;
 }
@@ -32,6 +36,7 @@ interface AppChromeProps {
 interface AppSidebarProps {
   words: TextDictionary;
   busy: boolean;
+  batchRunning: boolean;
   importActive: boolean;
   libraryActive: boolean;
   analysisActive: boolean;
@@ -53,6 +58,8 @@ interface AppSidebarProps {
 export function AppChrome({
   words,
   appVersion,
+  collapsed,
+  onToggleSidebar,
   onOpenGithub,
   onRequestClose,
 }: AppChromeProps) {
@@ -95,8 +102,13 @@ export function AppChrome({
   return (
     <header className="app-chrome">
       <div className="application-toolbar">
+        <button type="button" className="titlebar-utility sidebar-collapse-button"
+          onClick={onToggleSidebar} aria-controls="app-sidebar-navigation" aria-expanded={!collapsed}
+          title={collapsed ? words.showNavLabels : words.hideNavLabels} aria-label={collapsed ? words.showNavLabels : words.hideNavLabels}>
+          <MenuIcon size={17} />
+        </button>
         <div className="product-lockup" data-tauri-drag-region="deep">
-          <strong>DemoTracer-v{appVersion}</strong>
+          <TraceMark size={23} /><strong>DemoTracer</strong><span>v{appVersion}</span>
         </div>
         <div className="titlebar-drag-surface" data-tauri-drag-region />
         <div className="titlebar-utilities" role="group" aria-label={words.mainNavigation}>
@@ -123,6 +135,7 @@ export function AppChrome({
 export function AppSidebar({
   words,
   busy,
+  batchRunning,
   importActive,
   libraryActive,
   analysisActive,
@@ -147,29 +160,30 @@ export function AppSidebar({
         <button
           className={`${itemClass(importActive)} sidebar-import-button`}
           type="button"
-          disabled={busy}
+          disabled={busy && !batchRunning}
+          title={words.navImport + " (Ctrl+O)"}
           onClick={onOpenImport}
           aria-current={importActive ? "page" : undefined}
           aria-label={words.navImport}
         >
-          <PlusIcon size={17} />
-          <span>{words.navImport}</span>
+          <ImportIcon />
+          <span>{words.navImportShort}</span>
         </button>
       </div>
       <nav id="app-sidebar-navigation" className="sidebar-navigation" aria-label={words.mainNavigation}>
-        <button className={itemClass(libraryActive)} type="button" onClick={onOpenLibrary} aria-current={libraryActive ? "page" : undefined} aria-label={words.navLibrary}>
+        <button className={itemClass(libraryActive)} type="button" onClick={onOpenLibrary} aria-current={libraryActive ? "page" : undefined} aria-label={words.navLibrary} title={words.navLibrary}>
           <LibraryIcon size={17} />
           <span>{words.navLibrary}</span>
         </button>
-        <button className={itemClass(analysisActive)} type="button" disabled={!analysisAvailable} onClick={onOpenAnalysis} aria-current={analysisActive ? "page" : undefined} aria-label={words.navAnalysis}>
+        <button className={itemClass(analysisActive)} type="button" disabled={!analysisAvailable} onClick={onOpenAnalysis} aria-current={analysisActive ? "page" : undefined} aria-label={words.navAnalysis} title={analysisAvailable ? words.navAnalysis : words.navAnalysisUnavailable}>
           <AnalysisIcon size={21} />
-          <span>{analysisAvailable ? words.navAnalysis : words.navAnalysisUnavailable}</span>
+          <span>{words.navAnalysis}</span>
         </button>
-        <button className={itemClass(toolsActive)} type="button" onClick={onOpenTools} aria-current={toolsActive ? "page" : undefined} aria-label={words.navTools}>
+        <button className={itemClass(toolsActive)} type="button" onClick={onOpenTools} aria-current={toolsActive ? "page" : undefined} aria-label={words.navTools} title={words.navTools}>
           <ToolsIcon size={17} />
           <span>{words.navTools}</span>
         </button>
-        <button className={itemClass(logsActive)} type="button" onClick={onOpenLogs} aria-current={logsActive ? "page" : undefined} aria-label={words.navLogs}>
+        <button className={itemClass(logsActive)} type="button" onClick={onOpenLogs} aria-current={logsActive ? "page" : undefined} aria-label={words.navLogs} title={words.navLogs}>
           <NoteIcon size={17} />
           <span>{words.navLogs}</span>
         </button>
@@ -177,9 +191,9 @@ export function AppSidebar({
       </nav>
 
       {updateAvailable ? (
-        <button className="sidebar-nav-item sidebar-update-action" type="button" disabled={busy} onClick={onOpenUpdate} aria-label={updateLabel}>
+        <button className="sidebar-nav-item sidebar-update-action" type="button" disabled={busy} onClick={onOpenUpdate} aria-label={updateLabel} title={updateLabel}>
           <ArrowIcon size={17} aria-hidden="true" />
-          <span>{updateLabel}</span>
+          <span>{words.settingsNavUpdates}</span>
         </button>
       ) : null}
       <div className="sidebar-footer">
@@ -189,8 +203,9 @@ export function AppSidebar({
           onClick={onOpenSettings}
           aria-current={settingsActive ? "page" : undefined}
           aria-label={words.navSettings}
+          title={words.navSettings}
         >
-          <MenuIcon size={17} />
+          <SlidersIcon size={17} />
           <span>{words.navSettings}</span>
         </button>
       </div>
