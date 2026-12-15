@@ -21,6 +21,7 @@ import {
 import { playerSelectionKey, type PlayerSelection } from "../librarySession";
 import type { CopyTarget } from "./TaskViews";
 import { demoPlayerColorValue, SteamAvatar, type SteamProfileMap } from "./SteamProfile";
+import { navigateChoices } from "./listNavigation";
 import { WorkspaceBackButton } from "./WorkspaceBackButton";
 import { CatalogLoadStatus } from "./CatalogLoadStatus";
 import { CountryFlag } from "./CountryFlag";
@@ -201,10 +202,10 @@ export function PlayerAnalysisWorkspace({
       >
         <div className="player-analysis-layout">
           <aside className="player-analysis-index" aria-label={words.choosePlayer}>
-            <nav aria-label={words.choosePlayer}>
+            <nav aria-label={words.choosePlayer} onKeyDown={navigateChoices}>
               {teams.map((team) => (
                 <section className={`player-analysis-team is-team-${team.id}`} aria-labelledby={`player-analysis-team-${team.id}`} key={team.id}>
-                  <h3 id={`player-analysis-team-${team.id}`}>{team.name}</h3>
+                  <h3 id={`player-analysis-team-${team.id}`} title={team.name}>{team.name}</h3>
                   <div className="player-analysis-team-list">
                     {team.players.map((teamPlayer, playerIndex) => {
                       const selection = { teamId: team.id, playerIndex };
@@ -215,8 +216,10 @@ export function PlayerAnalysisWorkspace({
                         <button
                           className={selected ? "is-selected" : ""}
                           type="button"
+                          tabIndex={selected ? 0 : -1}
                           aria-current={selected ? "page" : undefined}
                           aria-label={teamPlayer.name}
+                          title={teamPlayer.name}
                           onClick={() => selectPlayer(selection)}
                           key={entryKey}
                           style={playerColor
@@ -225,7 +228,7 @@ export function PlayerAnalysisWorkspace({
                         >
                           <span className="player-analysis-index-identity">
                             <SteamAvatar profile={steamProfiles.get(teamPlayer.steamId)} fallbackName={teamPlayer.name} playerColor={teamPlayer.playerColor} size="compact" />
-                            <strong title={teamPlayer.name}>{teamPlayer.name}</strong>
+                            <strong>{teamPlayer.name}</strong>
                           </span>
                         </button>
                       );

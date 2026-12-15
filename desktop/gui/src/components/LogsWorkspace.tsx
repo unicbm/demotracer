@@ -55,6 +55,7 @@ export function LogsWorkspace({ words, entries, diagnostics, transportError, loa
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const errors = [transportError, diagnostics?.logError].filter(Boolean);
   const search = useDeferredValue(query.trim().toLocaleLowerCase());
+  const filtering = level !== "all" || source !== "all" || search !== "";
   const filtered = useMemo(() => entries.filter((entry) => {
     if (level !== "all" && entry.level !== level) return false;
     if (source !== "all" && entry.source.startsWith("server:") !== (source === "server")) return false;
@@ -94,9 +95,22 @@ export function LogsWorkspace({ words, entries, diagnostics, transportError, loa
         const node = event.currentTarget;
         setFollowing(node.scrollHeight - node.scrollTop - node.clientHeight < 24);
       }}>
-        {rows.length ? rows : <div className="logs-empty"><NoteIcon size={34} />{words.logsEmpty}</div>}
+        {rows.length ? rows : (
+          <div className="logs-empty">
+            <NoteIcon size={34} />
+            {entries.length ? words.logsEmpty : words.logsRangeEmpty}
+            {filtering && (
+              <button className="text-button" type="button" onClick={() => {
+                setQuery("");
+                setLevel("all");
+                setSource("all");
+              }}>{words.resetFilters}</button>
+            )}
+          </div>
+        )}
       </div>
       <footer className="logs-footer">
+        {filtering && <strong>{filtered.length} / {entries.length}</strong>}
         <span title={diagnostics?.logPath || undefined}>{diagnostics?.logPath || words.logsNoServerFile}</span>
         <label htmlFor="logs-follow">{words.logsFollow}</label>
         <SwitchControl id="logs-follow" checked={following} label={words.logsFollow} onChange={setFollowing} />

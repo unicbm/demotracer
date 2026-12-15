@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowIcon,
   CloseIcon,
+  FolderIcon,
   GithubIcon,
   LibraryIcon,
   MaximizeIcon,
@@ -28,6 +29,8 @@ interface AppChromeProps {
   words: TextDictionary;
   appVersion: string;
   collapsed: boolean;
+  canOpenReplay: boolean;
+  onOpenReplay: () => void;
   onToggleSidebar: () => void;
   onOpenGithub: () => void;
   onRequestClose: () => void;
@@ -59,6 +62,8 @@ export function AppChrome({
   words,
   appVersion,
   collapsed,
+  canOpenReplay,
+  onOpenReplay,
   onToggleSidebar,
   onOpenGithub,
   onRequestClose,
@@ -112,6 +117,10 @@ export function AppChrome({
         </div>
         <div className="titlebar-drag-surface" data-tauri-drag-region />
         <div className="titlebar-utilities" role="group" aria-label={words.mainNavigation}>
+          <button className="titlebar-utility titlebar-open-replay" type="button" onClick={onOpenReplay}
+            disabled={!canOpenReplay} aria-keyshortcuts="Control+Shift+o" title={`${words.openReplayFile} (Ctrl+Shift+O)`}>
+            <FolderIcon size={16} />{words.openReplayFile}
+          </button>
           <button className="titlebar-utility" type="button" onClick={onOpenGithub} aria-label="GitHub" title="GitHub">
             <GithubIcon size={18} />
           </button>
@@ -161,6 +170,7 @@ export function AppSidebar({
           className={`${itemClass(importActive)} sidebar-import-button`}
           type="button"
           disabled={busy && !batchRunning}
+          aria-keyshortcuts="Control+o"
           title={words.navImport + " (Ctrl+O)"}
           onClick={onOpenImport}
           aria-current={importActive ? "page" : undefined}

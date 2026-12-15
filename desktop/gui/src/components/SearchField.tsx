@@ -18,10 +18,16 @@ export function SearchField({ value, placeholder, clearLabel, onChange }: {
     <div className="workspace-search" onClick={() => input.current?.focus()}>
       <SearchIcon size={18} />
       <input ref={input} type="search" value={value} onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.nativeEvent.isComposing || !value) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onChange("");
+        }}
         aria-keyshortcuts="Control+f" aria-label={placeholder} placeholder={placeholder} />
       {value ? (
-        <button type="button" aria-label={clearLabel} onClick={() => onChange("")}><CloseIcon size={16} /></button>
-      ) : <kbd aria-hidden="true">Ctrl F</kbd>}
+        <button type="button" aria-label={clearLabel} title={`${clearLabel} (Esc)`} onClick={() => onChange("")}><CloseIcon size={16} /></button>
+      ) : <kbd aria-hidden="true">Ctrl+F</kbd>}
     </div>
   );
 }

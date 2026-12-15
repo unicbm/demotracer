@@ -74,6 +74,7 @@
 .logs-empty svg { color: var(--accent-text); }
 .logs-footer { min-height: 40px; padding-top: var(--space-2); border-top: 1px solid var(--divider); }
 .logs-footer > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logs-footer > strong { flex: none; font-variant-numeric: tabular-nums; color: var(--accent-text); }
 .logs-footer label { flex: none; margin-left: auto; cursor: pointer; color: var(--text-secondary); }
 @container (width < 56em) {
   .logs-toolbar { grid-template-columns: 1fr .8fr 1fr auto; }

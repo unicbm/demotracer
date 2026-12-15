@@ -4,9 +4,9 @@
  * See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useState, type ReactNode } from "react";
-import { Group, SimpleGrid, Tabs, Text, Tooltip } from "@mantine/core";
-import { CheckIcon, CopyIcon } from "../icons";
+import { useId, useState, type ReactNode } from "react";
+import { Tabs, Tooltip } from "@mantine/core";
+import { CheckIcon, ChevronIcon, CopyIcon } from "../icons";
 import type { TextDictionary } from "../i18n";
 import type { ConversionSummary } from "../types";
 import { SwitchControl, type SwitchControlProps } from "./SwitchControl";
@@ -46,14 +46,16 @@ function PlaybackOption({
   label,
   description,
   onChange,
-}: SwitchControlProps & { description: string }) {
+}: SwitchControlProps & { description?: string }) {
+  const id = useId();
   return (
-    <Tooltip label={description} openDelay={450} position="top" withArrow>
-      <Group justify="space-between" wrap="nowrap" gap="xs" px="xs" py={6} opacity={disabled ? 0.5 : 1}>
-        <Text span size="sm" fw={600} c="var(--text-secondary)" truncate>{label}</Text>
-        <SwitchControl checked={checked} disabled={disabled} label={label} onChange={onChange} />
-      </Group>
-    </Tooltip>
+    <div className="playback-option">
+      <label htmlFor={id}>
+        {label}
+        {description && <small>{description}</small>}
+      </label>
+      <SwitchControl id={id} checked={checked} disabled={disabled} label={label} onChange={onChange} />
+    </div>
   );
 }
 
@@ -106,12 +108,9 @@ export function PlaybackCommandBuilder({
 
   return (
     <section className="playback-command-builder" aria-label={words.playDemoCommand}>
-      <section className="playback-config" aria-labelledby="playback-config-title">
-        <header className="playback-config-heading">
-          <div className="sr-only">
-            <strong id="playback-config-title">{words.playDemoMode}</strong>
-          </div>
-          {result.roundsExported > 1 ? (
+      <section className="playback-config" aria-label={words.playDemoMode}>
+        {result.roundsExported > 1 && (
+          <header className="playback-config-heading">
             <Tooltip label={words.sequenceUnavailable} disabled={!sequenceDisabled} position="top" withArrow>
               <Tabs
                 value={effectiveCommandMode}
@@ -128,14 +127,21 @@ export function PlaybackCommandBuilder({
                 </Tabs.List>
               </Tabs>
             </Tooltip>
-          ) : null}
-        </header>
-
+          </header>
+        )}
         {roundPanel}
+      </section>
 
-        <details className="playback-options-details">
-          <summary>{words.playbackOptions}</summary>
-        <SimpleGrid minColWidth={150} spacing="md" verticalSpacing="xs" p="sm" role="group" aria-label={words.playbackOptions}>
+      <div className="playback-start">
+        <button className="primary-button" type="button" onClick={() => copyCommand(command)} aria-live="polite">
+          {commandCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+          {commandCopied ? words.copied : words.copyPlaybackCommand}
+        </button>
+        <p>{words.playbackStartHelp.replace("{map}", map)}</p>
+      </div>
+      <details className="playback-options-details">
+        <summary>{words.playbackOptions}<ChevronIcon size={15} /></summary>
+        <div className="playback-options" role="group" aria-label={words.playbackOptions}>
           <PlaybackOption
             checked={weapons}
             label={words.syncWeapons}
@@ -172,38 +178,23 @@ export function PlaybackCommandBuilder({
               : { avatar: false })}
           />
           <PlaybackOption checked={playoff} disabled={!sequenceMode} label={words.playoffBeta} description={words.playoffHelp} onChange={(checked) => onOptionsChange({ playoff: checked })} />
-          <Group justify="space-between" wrap="nowrap" gap="xs" px="xs" py={4}>
-            <Text span size="sm" fw={600} c="var(--text-secondary)">{words.friendlyFirePlayback}</Text>
-            <SwitchControl
-              checked={effectiveFriendlyFire}
-              label={words.friendlyFirePlayback}
-              onChange={(checked) => onOptionsChange({ friendlyFire: checked ? "on" : "off" })}
-            />
-          </Group>
-        </SimpleGrid>
-        </details>
-
-      </section>
-
-      <div className="playback-start">
-        <div>
-          <p>{words.playbackStartHelp.replace("{map}", map)}</p>
+          <PlaybackOption
+            checked={effectiveFriendlyFire}
+            label={words.friendlyFirePlayback}
+            onChange={(checked) => onOptionsChange({ friendlyFire: checked ? "on" : "off" })}
+          />
         </div>
-        <button className="primary-button" type="button" onClick={() => copyCommand(command)}>
-          {commandCopied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
-          {commandCopied ? words.copied : words.copyPlaybackCommand}
-        </button>
-      </div>
+      </details>
+      <details className="playback-command-details">
+        <summary>{words.playbackCommandDetails}<ChevronIcon size={15} /></summary>
+        <code>{command}</code>
+      </details>
       {lastResult && (
         <div className="playback-last-result" role="status">
           <small>{words.playbackLastResult} · {lastResult.time}</small>
           <span>{lastResult.message}</span>
         </div>
       )}
-      <details className="playback-command-details">
-        <summary>{words.playbackCommandDetails}</summary>
-        <code>{command}</code>
-      </details>
     </section>
   );
 }

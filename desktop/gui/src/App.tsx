@@ -1543,7 +1543,17 @@ function App() {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || document.querySelector('[role="dialog"]')) return;
+      if (event.defaultPrevented || event.isComposing || !(event.altKey || event.ctrlKey || event.metaKey)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [aria-expanded="true"][aria-haspopup="listbox"]')) return;
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.key === "ArrowLeft"
+        && activeSection === "analysis" && phase === "archive" && archive) {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (selectedPlayer) closePlayerAnalysis();
+        else dispatchLibraryWorkspace({ type: "navigate", section: "library" });
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
       if (event.key.toLowerCase() === "f") {
         const search = document.querySelector<HTMLInputElement>(".workspace-search input");
         if (search) {
@@ -1554,8 +1564,8 @@ function App() {
         return;
       }
       if (event.key.toLowerCase() !== "o") return;
-      if (isBusy || overwriteConflict || duplicateDemoConflict || closeOpen) return;
       event.preventDefault();
+      if (event.repeat || isBusy || overwriteConflict || duplicateDemoConflict || closeOpen) return;
       if (event.shiftKey) void chooseManifest();
       else void chooseDemos();
     };
@@ -2199,12 +2209,14 @@ function App() {
     }
   }
 
-  function toggleRound(round: RoundInfo) {
-    if (round.status === "suspicious" && !includeSuspicious) return;
+  function selectRounds(rounds: RoundInfo[], selected: boolean) {
     setSelectedRounds((current) => {
       const next = new Set(current);
-      if (next.has(round.round)) next.delete(round.round);
-      else next.add(round.round);
+      for (const round of rounds) {
+        if (round.status === "suspicious" && !includeSuspicious) continue;
+        if (selected) next.add(round.round);
+        else next.delete(round.round);
+      }
       return next;
     });
   }
@@ -2536,7 +2548,7 @@ function App() {
         selectedRounds={selectedRounds}
         allowSuspicious={includeSuspicious}
         convertPending={conversionStartPending || singleTask === "conversion"}
-        onToggleRound={toggleRound}
+        onSelectRounds={selectRounds}
         onRestoreRecommended={restoreRecommended}
         onClearSelection={() => setSelectedRounds(new Set())}
         onAllowSuspiciousChange={handleAllowSuspicious}
@@ -2567,6 +2579,8 @@ function App() {
         words={words}
         appVersion={appVersion}
         collapsed={sidebarCollapsed}
+        canOpenReplay={!isBusy && !overwriteConflict && !duplicateDemoConflict && !closeOpen}
+        onOpenReplay={() => void chooseManifest()}
         onToggleSidebar={() => setSidebarCollapsed((current) => !current)}
         onOpenGithub={() => void openExternal("https://github.com/unicbm/demotracer")}
         onRequestClose={() => void requestWindowClose()}

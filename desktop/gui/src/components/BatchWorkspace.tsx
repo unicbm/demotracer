@@ -17,6 +17,7 @@ import {
 import type { Language } from "../types";
 import { changeBatchSelection, type BatchItemProgress, type BatchJobPhase, type BatchRunState } from "../batchSession";
 import { ListPagination, PAGE_SIZE } from "./ListPagination";
+import { navigateCheckboxes } from "./listNavigation";
 import { SearchField } from "./SearchField";
 import { SwitchControl } from "./SwitchControl";
 
@@ -84,6 +85,7 @@ const COPY = {
   zh: {
     reselect: "重新选择", selected: "已选 {count} / {total}", selectAll: "全选", clear: "取消选择",
     selectMatches: "全选匹配项", clearMatches: "取消匹配项", search: "搜索文件名或目录",
+    outside: "另有 {count} 个已选文件不在搜索结果中", clearOutside: "取消这些选择",
     noResults: "没有匹配的 Demo", replace: "将替换", cosmetics: "导出饰品", sound: "完成提醒",
     processed: "已处理 {done} / {total}", onlyFailed: "仅看失败", retryAll: "重试全部失败项",
     retry: "重试", open: "打开", start: "开始导入", resume: "继续导入",
@@ -97,6 +99,7 @@ const COPY = {
   en: {
     reselect: "Choose again", selected: "{count} of {total} selected", selectAll: "Select all", clear: "Clear selection",
     selectMatches: "Select matches", clearMatches: "Clear matches", search: "Search files or folders",
+    outside: "{count} selected outside the search results", clearOutside: "Deselect those files",
     noResults: "No matching demos", replace: "Will replace", cosmetics: "Cosmetics", sound: "Completion sound",
     processed: "Processed {done} of {total}", onlyFailed: "Failures only", retryAll: "Retry all failed",
     retry: "Retry", open: "Open", start: "Start import", resume: "Resume",
@@ -167,6 +170,7 @@ export function BatchWorkspace({
     (count, id) => count + Number(selected.has(id)), 0,
   ), [ready, selected]);
   const allChecked = ready.length > 0 && selectedMatches === ready.length;
+  const outside = selected.size - selectedMatches;
   const failures = failedOnly && summary.failed > 0;
   const visibleJobs = failures ? jobs.filter((job) => job.phase === "failed") : jobs;
   const active = working ? jobs.findIndex((job) => isJobActive(job.phase)) : -1;
@@ -198,7 +202,6 @@ export function BatchWorkspace({
         <span role="status">{choosing
           ? copy.selected.replace("{count}", String(selected.size)).replace("{total}", String(candidates.length))
           : copy.processed.replace("{done}", String(processed)).replace("{total}", String(summary.total))}</span>
-        {choosing && selected.size > 0 ? <span className="batch-size">{formatBytes(selectedSize)}</span> : null}
         {summary.failed > 0 ? <span className="batch-failed">{copy.phase.failed} {summary.failed}</span> : null}
         <div className="batch-heading-actions">
           {choosing ? <>
@@ -209,7 +212,8 @@ export function BatchWorkspace({
       </header>
 
       {choosing && (notice || replacing > 0) ? <div className="batch-notice" role="status">
-        {replacing > 0 ? words.batchNoticeReplacing.replace("{count}", String(replacing)) : null} {notice}
+        {replacing > 0 ? <strong><AlertIcon size={16} />{words.batchNoticeReplacing.replace("{count}", String(replacing))}</strong> : null}
+        {notice}
       </div> : null}
       {choosing ? <div className="batch-tools">
         <SearchField value={query} placeholder={copy.search} clearLabel={words.clearSearch}
@@ -218,13 +222,22 @@ export function BatchWorkspace({
           onClick={() => { anchor.current = null; onSelectionChange(changeBatchSelection(selected, ready, false)); }}>
           {search ? copy.clearMatches : copy.clear}
         </button>
-      </div> : <div className="batch-tools">
+      </div> : <div className="batch-tools batch-progress">
+        {summary.total > 0 ? <strong>{Math.floor(processed * 100 / summary.total)}%</strong> : null}
         <progress aria-label={words.navImport} value={processed} max={summary.total} />
         {summary.failed > 0 ? <button type="button" className="secondary-button" aria-pressed={failures}
           onClick={() => { setFailedOnly(!failures); setManualPage(null); }}>{copy.onlyFailed}</button> : null}
         {working && (manualPage !== null || failures) ? <button type="button" className="text-button"
           onClick={() => { setManualPage(null); setFailedOnly(false); }}>{copy.follow}</button> : null}
       </div>}
+      {choosing && search && outside > 0 ? <div className="batch-outside">
+        <span role="status">{copy.outside.replace("{count}", String(outside))}</span>
+        <button className="text-button" type="button" onClick={() => {
+          anchor.current = null;
+          const matches = new Set(ready);
+          onSelectionChange(selectedCandidateIds.filter((id) => matches.has(id)));
+        }}>{copy.clearOutside}</button>
+      </div> : null}
 
       <div className="batch-columns">
         {choosing ? (
@@ -237,7 +250,7 @@ export function BatchWorkspace({
         <span>{copy.name}</span><span>{copy.folder}</span>
         <span>{choosing ? copy.size : copy.status}</span>
       </div>
-      <div className="batch-list" ref={list} key={`${choosing}-${page}-${failures}-${search}`}>
+      <div className="batch-list" ref={list} key={`${choosing}-${page}-${failures}-${search}`} onKeyDown={choosing ? navigateCheckboxes : undefined}>
         {choosing ? filtered.slice(offset, offset + PAGE_SIZE).map((candidate) => {
           const checked = selected.has(candidate.id);
           const imported = candidate.status === "imported";
@@ -287,6 +300,10 @@ export function BatchWorkspace({
           <label htmlFor="batch-completion-sound">{copy.sound}</label>
           <SwitchControl id="batch-completion-sound" checked={soundNotifications} label={copy.sound} onChange={onSoundNotificationsChange} />
         </div> : null}
+        {choosing && selected.size > 0 ? <span className="batch-size">{formatBytes(selectedSize)}</span> : null}
+        {!choosing && summary.completed > 0 ? <span className="batch-completed">
+          <CheckIcon size={16} />{copy.phase.completed} {summary.completed}
+        </span> : null}
         {working ? (
           <button className="secondary-button" type="button" onClick={onStop} disabled={runState === "stopping"}>
             {runState === "stopping" ? copy.stopping : copy.stop}

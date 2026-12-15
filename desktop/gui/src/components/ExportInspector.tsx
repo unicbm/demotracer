@@ -4,8 +4,8 @@
  * See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Button, Group, Stack, Text } from "@mantine/core";
-import { ArrowIcon, FolderIcon } from "../icons";
+import { Button } from "@mantine/core";
+import { ArrowIcon, FolderIcon, ReplayIcon } from "../icons";
 import type { TextDictionary } from "../i18n";
 import type { ConverterSettings, SideChoice } from "../types";
 import { SwitchControl } from "./SwitchControl";
@@ -21,12 +21,6 @@ interface ExportInspectorProps {
   onRestoreDefaults: () => void;
   onChooseOutput: () => void;
   onConvert: () => void;
-}
-
-function compactPath(path: string, limit = 42): string {
-  if (path.length <= limit) return path;
-  const keep = Math.floor((limit - 1) / 2);
-  return `${path.slice(0, keep)}…${path.slice(-keep)}`;
 }
 
 export function ExportInspector({
@@ -47,125 +41,114 @@ export function ExportInspector({
     { value: "ct", label: words.ct },
   ];
   const canConvert = selectedRoundCount > 0 && Boolean(outputDir) && !disabled;
+  const target = outputRoot || outputDir;
+  const basename = Math.max(target.lastIndexOf("\\"), target.lastIndexOf("/")) + 1;
 
   return (
     <aside className="export-inspector is-docked" aria-labelledby="export-inspector-title">
       <header className="inspector-header">
         <h2 id="export-inspector-title">{words.inspectorTitle}</h2>
+        <button type="button" className="text-button" onClick={onRestoreDefaults} disabled={disabled}
+          aria-label={words.restoreDefaults} title={words.restoreDefaults}>
+          <ReplayIcon size={15} /><span>{words.restoreDefaults}</span>
+        </button>
       </header>
 
       <fieldset className="inspector-controls" disabled={disabled}>
-      <div className="inspector-body">
-        <section className="inspector-section">
-          <h3>{words.playback}</h3>
-          <div className="field-group">
-            <span className="field-label">{words.side}</span>
-            <div className="segmented-control" role="group" aria-label={words.side}>
-              {sideOptions.map(({ value, label }) => (
+        <div className="inspector-body">
+          <section className="inspector-section">
+            <h3>{words.playback}</h3>
+            <div className="field-group">
+              <span className="field-label">{words.side}</span>
+              <div className="segmented-control" role="group" aria-label={words.side}>
+                {sideOptions.map(({ value, label }) => (
+                  <button
+                    className={settings.side === value ? "is-selected" : ""}
+                    type="button"
+                    aria-pressed={settings.side === value}
+                    key={value}
+                    onClick={() => onChange({ side: value })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field-group playback-range-control">
+              <span className="field-label">{words.playbackRange}</span>
+              <div className="segmented-control" role="group" aria-label={words.playbackRange}>
                 <button
-                  className={settings.side === value ? "is-selected" : ""}
+                  className={!settings.fullRound ? "is-selected" : ""}
                   type="button"
-                  aria-pressed={settings.side === value}
-                  key={value}
-                  onClick={() => onChange({ side: value })}
+                  aria-pressed={!settings.fullRound}
+                  onClick={() => onChange({ fullRound: false })}
                 >
-                  {label}
+                  {words.cutBeforePlant}
                 </button>
-              ))}
+                <button
+                  className={settings.fullRound ? "is-selected" : ""}
+                  type="button"
+                  aria-pressed={settings.fullRound}
+                  onClick={() => onChange({ fullRound: true })}
+                >
+                  {words.fullRoundLabel}
+                </button>
+              </div>
             </div>
-          </div>
+            {!settings.fullRound ? (
+              <p className="inspector-field-help">
+                {words.cutBeforePlantHelp}
+              </p>
+            ) : null}
+          </section>
 
-          <div className="field-group playback-range-control">
-            <span className="field-label">{words.playbackRange}</span>
-            <div className="segmented-control" role="group" aria-label={words.playbackRange}>
-              <button
-                className={!settings.fullRound ? "is-selected" : ""}
-                type="button"
-                aria-pressed={!settings.fullRound}
-                onClick={() => onChange({ fullRound: false })}
-              >
-                {words.cutBeforePlant}
-              </button>
-              <button
-                className={settings.fullRound ? "is-selected" : ""}
-                type="button"
-                aria-pressed={settings.fullRound}
-                onClick={() => onChange({ fullRound: true })}
-              >
-                {words.fullRoundLabel}
-              </button>
+          <section className="inspector-section">
+            <h3>{words.media}</h3>
+            <div className="setting-line">
+              <label htmlFor="dtr-export-voice"><strong>{words.exportVoice}</strong></label>
+              <SwitchControl id="dtr-export-voice" checked={settings.exportVoice} label={words.exportVoice} onChange={(exportVoice) => onChange({ exportVoice })} />
+              <p className="inspector-field-help">{words.voiceHelp}</p>
             </div>
-          </div>
-          {!settings.fullRound ? (
-            <Text className="inspector-field-help" size="xs" c="var(--text-tertiary)">
-              {words.cutBeforePlantHelp}
-            </Text>
-          ) : null}
-        </section>
-
-        <section className="inspector-section">
-          <h3>{words.media}</h3>
-          <div className="setting-line">
-            <div><strong>{words.exportVoice}</strong><small>{words.voiceHelp}</small></div>
-            <SwitchControl checked={settings.exportVoice} label={words.exportVoice} onChange={(exportVoice) => onChange({ exportVoice })} />
-          </div>
-        </section>
-
-        <section className="inspector-section">
-          <div className="setting-line">
-            <div>
-              <strong>{words.exportCosmetics}</strong>
+            <div className="setting-line">
+              <label htmlFor="dtr-export-cosmetics">
+                <strong>{words.exportCosmetics}</strong>
+              </label>
+              <SwitchControl
+                id="dtr-export-cosmetics"
+                checked={settings.exportCosmetics}
+                label={words.exportCosmetics}
+                onChange={(exportCosmetics) => onChange({ exportCosmetics })}
+              />
             </div>
-            <SwitchControl
-              checked={settings.exportCosmetics}
-              label={words.exportCosmetics}
-              onChange={(exportCosmetics) => onChange({ exportCosmetics })}
-            />
-          </div>
-        </section>
-      </div>
+          </section>
+        </div>
 
-      <footer className="inspector-footer inspector-export-footer">
-        <Stack gap="sm">
-          <Group justify="space-between" gap="sm" wrap="nowrap">
-            <Text size="sm" fw={700} aria-live="polite">
-              {selectedRoundCount > 0
-                ? words.selectedCount.replace("{count}", String(selectedRoundCount))
-                : words.selectAtLeastOne}
-            </Text>
-            <Button
-              type="button"
-              variant="subtle"
-              color="gray"
-              size="compact-sm"
-              leftSection={<FolderIcon size={14} />}
-              onClick={onChooseOutput}
-            >
-              {outputDir ? words.changeOutput : words.chooseOutput}
-            </Button>
-          </Group>
-          <div className="inspector-output-path">
-            <Text size="xs" c="var(--text-tertiary)">{words.outputTarget}</Text>
-            <Text component="code" size="xs" title={outputRoot || outputDir}>
-              {outputRoot || outputDir ? compactPath(outputRoot || outputDir) : words.notSelected}
-            </Text>
-          </div>
+        <footer className="inspector-footer inspector-export-footer">
+          <button className="inspector-output-path" type="button" onClick={onChooseOutput}
+            title={target || words.chooseOutput} aria-label={outputDir ? words.changeOutput : words.chooseOutput}
+            aria-describedby="dtr-output-target">
+            <FolderIcon size={17} />
+            <span>{words.outputTarget}</span>
+            <strong>{outputDir ? words.changeOutput : words.chooseOutput}</strong>
+            <code id="dtr-output-target">
+              {target ? <><span>{target.slice(0, basename)}</span><bdi>{target.slice(basename)}</bdi></> : words.notSelected}
+            </code>
+          </button>
           <Button
             type="button"
             fullWidth
             size="md"
+            color="var(--accent)"
             rightSection={<ArrowIcon size={16} />}
             disabled={!canConvert}
             loading={disabled}
             onClick={onConvert}
           >
-            {disabled ? words.preparing : words.convertCount.replace("{count}", String(selectedRoundCount))}
+            {disabled ? words.preparing : selectedRoundCount === 0 ? words.selectAtLeastOne
+              : words.convertCount.replace("{count}", String(selectedRoundCount))}
           </Button>
-          <Button type="button" variant="subtle" color="gray" size="compact-sm" onClick={onRestoreDefaults}>
-            {words.restoreDefaults}
-          </Button>
-        </Stack>
-      </footer>
+        </footer>
       </fieldset>
     </aside>
   );

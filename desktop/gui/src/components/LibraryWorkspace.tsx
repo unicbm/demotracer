@@ -124,6 +124,12 @@ function platformName(value: string): string {
   return value.toLowerCase() === "faceit" ? "FACEIT" : value;
 }
 
+const UNKNOWN_PLATFORM = "__unknown__";
+
+function platformKey(entry: DemoLibraryEntry): string {
+  return entry.demoSource?.name || UNKNOWN_PLATFORM;
+}
+
 function playerSearchText(player: LibraryPlayerSummary, professionals: ProfessionalPlayers | null): string {
   return [
     player.name,
@@ -138,6 +144,7 @@ function entrySearchText(entry: DemoLibraryEntry, professionals: ProfessionalPla
     entry.demoPath,
     entry.sourcePath,
     entry.demoId,
+    entry.demoSha256,
     entry.displayName,
     entry.note,
     entry.map,
@@ -145,6 +152,8 @@ function entrySearchText(entry: DemoLibraryEntry, professionals: ProfessionalPla
     entry.serverName,
     entry.score?.teamA.name,
     entry.score?.teamB.name,
+    entry.score && !entry.scoreIsSnapshot && entry.score.status !== "snapshot"
+      ? `${entry.score.teamA.score}:${entry.score.teamB.score}` : null,
     ...entry.players.map((player) => playerSearchText(player, professionals)),
   ].filter(Boolean).join(" ").toLowerCase();
 }
@@ -322,7 +331,7 @@ function LibraryRow({
   taskBusy: boolean;
 }) {
   const rowRef = useRef<HTMLElement | null>(null);
-  const scoreStatus = entry.score?.status || (entry.scoreIsSnapshot ? "snapshot" : "final");
+  const scoreStatus = entry.scoreIsSnapshot ? "snapshot" : entry.score?.status || "final";
   const needsMetadata = entry.metadataStatus !== "current";
   const needsSourceLink = !entry.sourcePath || entry.sourceAvailable === false;
   const needsUpgrade = entry.abi === 19 && entry.formatVersion === 12;
@@ -350,6 +359,7 @@ function LibraryRow({
     const seriesScoreLabel = hasSeriesScore
       ? `${seriesFirstScore} : ${seriesSecondScore}`
       : words.scoreUnavailable;
+    const mapLabel = formatMessage(words.seriesMapMenuItem, { order: seriesOrder, map: mapChipName(entry.map) });
     return (
       <article
         className="library-series-map-card"
@@ -360,34 +370,36 @@ function LibraryRow({
             className="library-series-map-open"
             type="button"
             disabled={disabled}
+            title={[mapLabel, scoreTitle, entry.note].filter(Boolean).join("\n")}
             aria-label={formatMessage(words.mapScoreLabel, {
-              map: displayMap(entry.map),
+              map: mapLabel,
               score: seriesScoreLabel,
             })}
             onClick={activate}
           >
             <div className="library-series-map-art">
               <MapArtwork map={entry.map} className="library-series-map-artwork" />
-              <strong>{mapChipName(entry.map)}</strong>
+              <strong><span>{seriesOrder}</span>{mapChipName(entry.map)}</strong>
               {hasSeriesScore ? (
                 <div className="library-series-map-score" title={scoreTitle} aria-label={seriesScoreLabel}>
-                  <b>{seriesFirstScore}</b><i>:</i><b>{seriesSecondScore}</b>
+                  <b className={seriesFirstScore < seriesSecondScore ? "is-losing" : undefined}>{seriesFirstScore}</b>
+                  <i>:</i>
+                  <b className={seriesSecondScore < seriesFirstScore ? "is-losing" : undefined}>{seriesSecondScore}</b>
                 </div>
-              ) : null}
-              {entry.note ? <small className="library-series-map-note" title={entry.note}>{entry.note}</small> : null}
+              ) : <span className="library-series-map-score" title={scoreTitle ?? words.scoreUnavailable}>—</span>}
             </div>
           </button>
           <div className="library-series-map-badges">
-            {played ? <span className="library-series-map-indicator has-label">{words.demoPlayed}</span> : null}
+            {entry.note ? <small className="library-series-map-note">{entry.note}</small> : null}
+            {played ? <span className="library-series-map-indicator" title={words.demoPlayed} role="img" aria-label={words.demoPlayed}><CheckIcon size={13} /></span> : null}
             {entry.compatibility !== "current" ? (
               <span
-                className="library-series-map-indicator is-unsupported has-label"
+                className="library-series-map-indicator is-unsupported"
                 title={words.versionUnsupported}
                 aria-label={words.versionUnsupported}
                 role="img"
               >
                 <AlertIcon size={12} />
-                <span>{words.versionUnsupported}</span>
               </span>
             ) : null}
             {needsRepair ? (
@@ -437,9 +449,14 @@ function LibraryRow({
             <strong>{demoDate.date}</strong>
             <small>
               <span>{demoDate.time || words.timeUnknown}</span>
-              {entry.demoSource ? <b>{sourceName}</b> : null}
+              {entry.demoSource ? <b title={sourceName}>{sourceName}</b> : null}
             </small>
           </time>
+          {entry.compatibility !== "current" ? (
+            <small className="library-version-warning" title={words.versionUnsupported}>
+              <AlertIcon size={13} /><span>{words.versionUnsupported}</span>
+            </small>
+          ) : null}
         </div>
         <div className="library-row-match" aria-label={scoreStatus !== "snapshot" && entry.score
           ? `${context.firstName} ${entry.score.teamA.score} : ${entry.score.teamB.score} ${context.secondName}`
@@ -450,39 +467,26 @@ function LibraryRow({
           <LibraryMatchTeams entry={entry} context={context} visibilityRef={rowRef} versus={words.versusShort}
             showScore={scoreStatus !== "snapshot"} scoreTitle={scoreTitle} />
         </div>
-        <div className="library-row-score">
-          <small>
-            <span>{words.archiveRoundsShort.replace("{count}", String(entry.rounds))}</span>
-            {duration ? <span className="library-row-duration"><ClockIcon size={14} />{duration}</span> : null}
-            {entry.compatibility !== "current" || needsRepair ? (
-              <span className="library-row-indicators">
-                {entry.compatibility !== "current" ? (
-                  <span
-                    className="library-row-indicator is-unsupported has-label"
-                    title={words.versionUnsupported}
-                    aria-label={words.versionUnsupported}
-                    role="img"
-                  >
-                    <AlertIcon size={11} />
-                    <span>{words.versionUnsupported}</span>
-                  </span>
-                ) : null}
-                {needsRepair ? (
-                  <span className="library-row-indicator is-repair" title={repairHelp} aria-label={repairActionLabel} role="img">
-                    {needsUpgrade || needsMetadata ? <RefreshIcon size={11} /> : <FolderIcon size={11} />}
-                  </span>
-                ) : null}
-              </span>
-            ) : null}
-          </small>
-        </div>
         <div className="library-row-map">
           <MapArtwork map={entry.map} className="library-row-map-artwork" />
-          <span>
-            <strong>{mapChipName(entry.map)}</strong>
-            {played ? <small className="is-played">{words.demoPlayed}</small> : null}
-            {entry.note ? <small title={entry.note}>{entry.note}</small> : null}
-          </span>
+          <div className="library-map-title">
+            <strong title={mapChipName(entry.map)}>{mapChipName(entry.map)}</strong>
+            {played ? (
+              <small className="is-played" title={words.demoPlayed} role="img" aria-label={words.demoPlayed}>
+                <CheckIcon size={13} /><span>{words.demoPlayed}</span>
+              </small>
+            ) : null}
+            {needsRepair ? (
+              <span className="library-row-indicator" title={repairHelp} aria-label={repairActionLabel} role="img">
+                {needsUpgrade || needsMetadata ? <RefreshIcon size={13} /> : <FolderIcon size={13} />}
+              </span>
+            ) : null}
+          </div>
+          <small className="library-map-meta">
+            <span>{words.archiveRoundsShort.replace("{count}", String(entry.rounds))}</span>
+            {duration ? <span className="library-row-duration"><ClockIcon size={13} />{duration}</span> : null}
+          </small>
+          {entry.note ? <small className="library-map-note" title={entry.note}><NoteIcon size={13} /><span>{entry.note}</span></small> : null}
         </div>
       </div>
       <button type="button" className="icon-button library-row-options" aria-haspopup="menu"
@@ -616,7 +620,7 @@ function LibrarySeriesGroup({
           <strong>{date.date}</strong>
           <small>
             <span>{formatMessage(words.seriesMapCount, { count: ordered.length })}</span>
-            {source ? <b>{platformName(source)}</b> : null}
+            {source ? <b title={platformName(source)}>{platformName(source)}</b> : null}
           </small>
         </time>
       </div>
@@ -635,7 +639,7 @@ function LibrarySeriesGroup({
       >
         <LibraryMatchTeams entry={primaryEntry} context={context} visibilityRef={groupRef} versus={words.versusShort} />
       </div>
-      <div className="library-series-maps">
+      <div className="library-series-maps" role="group" aria-label={words.seriesMapNavigation}>
         {ordered.map((entry) => renderEntry(
           entry,
           entry.series?.order,
@@ -647,13 +651,15 @@ function LibrarySeriesGroup({
 }
 
 const RESULT_TARGET = ".library-row-open, .library-series-match";
+const SERIES_TARGET = ".library-series-match, .library-series-map-open";
+const FOCUS_TARGET = `${RESULT_TARGET}, .library-series-map-open, .library-series-date`;
 
 function LibrarySkeleton() {
   return (
     <div className="library-list" aria-hidden="true">
       {[0, 1, 2, 3].map((index) => (
         <div className="library-row library-card-skeleton" key={index}>
-          <div /><span /><span /><span />
+          <div /><span /><span />
         </div>
       ))}
     </div>
@@ -786,10 +792,7 @@ export function LibraryWorkspace({
     setNoteEntry(null);
     setNoteDraft("");
   };
-  const maps = useMemo(() => [...new Set((scan?.entries ?? []).map((entry) => entry.map).filter(Boolean))]
-    .sort((left, right) => left.localeCompare(right)), [scan?.entries]);
-  const platforms = useMemo(() => [...new Set((scan?.entries ?? []).map((entry) => entry.demoSource?.name).filter((value): value is string => Boolean(value)))]
-    .sort((left, right) => left.localeCompare(right)), [scan?.entries]);
+  const searchRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const indexedCount = scan?.entries.length ?? 0;
   const libraryIsEmpty = indexedCount === 0;
@@ -871,18 +874,37 @@ export function LibraryWorkspace({
       return byDate;
     });
   }, [scan?.entries, sort]);
-  const entries = useMemo(() => sorted.filter((entry) =>
-    (!mapFilter || entry.map === mapFilter)
-    && (!platformFilter || entry.demoSource?.name === platformFilter)
-    && (!searchText || searchText.get(entry)!.includes(normalizedQuery))
-  ), [sorted, normalizedQuery, searchText, mapFilter, platformFilter]);
-  const filtersActive = Boolean(mapFilter || platformFilter);
-  const clearFilters = () => { onQueryChange(""); onMapFilterChange(""); onPlatformFilterChange(""); };
+  const { entries, maps, platforms } = useMemo(() => {
+    const terms = normalizedQuery.match(/"[^"]+"|[^\s"]+/g)?.map(term => term.replace(/^"|"$/g, "")) ?? [normalizedQuery];
+    const entries: DemoLibraryEntry[] = [];
+    const maps = new Map<string, number>();
+    const platforms = new Map<string, number>();
+    // Each count previews that choice with the other filter and search left intact.
+    for (const entry of sorted) {
+      const platform = platformKey(entry);
+      const text = searchText?.get(entry);
+      const matches = text === undefined || terms.every(term => text.includes(term));
+      const mapMatches = !mapFilter || entry.map === mapFilter;
+      const platformMatches = !platformFilter || platform === platformFilter;
+      if (entry.map) maps.set(entry.map, (maps.get(entry.map) ?? 0) + Number(matches && platformMatches));
+      platforms.set(platform, (platforms.get(platform) ?? 0) + Number(matches && mapMatches));
+      if (matches && mapMatches && platformMatches) entries.push(entry);
+    }
+    return { entries, maps, platforms };
+  }, [sorted, normalizedQuery, searchText, mapFilter, platformFilter]);
+  const filtersActive = Boolean(query || mapFilter || platformFilter);
+  const focusSearch = () => searchRef.current?.querySelector("input")?.focus();
+  const clearFilters = () => {
+    onQueryChange("");
+    onMapFilterChange("");
+    onPlatformFilterChange("");
+    focusSearch();
+  };
   const indexStatus = importingArchives ? words.importingArchives
     : repairingLibrary ? words.repairingLibrary
     : loading ? words.scanningLibrary
     : libraryIsEmpty ? ""
-    : entries.length < indexedCount ? formatMessage(words.libraryFilteredCount, { matched: entries.length, total: indexedCount })
+    : filtersActive ? formatMessage(words.libraryFilteredCount, { matched: entries.length, total: indexedCount })
     : formatMessage(indexedCount === 1 ? words.libraryCountOne : words.libraryCount, { count: indexedCount });
   const libraryItems = useMemo(() => {
     const seriesEntries = new Map<string, DemoLibraryEntry[]>();
@@ -918,6 +940,7 @@ export function LibraryWorkspace({
   );
   const filter = JSON.stringify([exportRoot, mapFilter, platformFilter, normalizedQuery, sort]);
   const hasRows = entries.length > 0;
+  const awaitingPlayers = searchingPlayers && (professionals.loading || professionals.error);
   useLayoutEffect(() => {
     const saved = positionRef.current;
     const next = saved.filter === filter ? visiblePage : 0;
@@ -928,7 +951,7 @@ export function LibraryWorkspace({
     if (list) {
       list.scrollTop = top;
       if (restore && saved.focusIndex >= 0) {
-        list.querySelectorAll<HTMLElement>(RESULT_TARGET)[saved.focusIndex]?.focus({ preventScroll: true });
+        list.querySelectorAll<HTMLElement>(FOCUS_TARGET)[saved.focusIndex]?.focus({ preventScroll: true });
       }
     }
     if (page !== next) setPage(next);
@@ -938,21 +961,29 @@ export function LibraryWorkspace({
     const target = event.target;
     if (!(target instanceof HTMLElement) || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
     const fromSearch = target.matches(".workspace-search input");
-    if (!listRef.current || (!fromSearch && !target.matches(RESULT_TARGET))) return;
-    const opening = !fromSearch && (event.key === "Enter" || event.key === " ");
-    if (!opening && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const rows = Array.from(listRef.current.querySelectorAll<HTMLElement>(RESULT_TARGET));
-    const index = rows.indexOf(target);
-    if (opening) {
-      positionRef.current.focusIndex = index;
+    const list = listRef.current;
+    if (!list || (!fromSearch && !target.matches(FOCUS_TARGET))) return;
+    if (!fromSearch && (event.key === "Enter" || event.key === " ")) {
+      positionRef.current.focusIndex = Array.from(list.querySelectorAll<HTMLElement>(FOCUS_TARGET)).indexOf(target);
       return;
     }
+    const series = target.closest(".library-series-group");
+    if (series && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      const maps = Array.from(series.querySelectorAll<HTMLElement>(SERIES_TARGET));
+      const index = Math.max(0, maps.indexOf(target));
+      event.preventDefault();
+      maps[index + (event.key === "ArrowRight" ? 1 : -1)]?.focus();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && !(fromSearch && event.key === "Enter")) return;
     if (fromSearch && event.key === "ArrowUp") return;
+    const rows = Array.from(list.querySelectorAll<HTMLElement>(RESULT_TARGET));
+    const index = rows.indexOf(series?.querySelector<HTMLElement>(RESULT_TARGET) ?? target);
     event.preventDefault();
     if (index === 0 && event.key === "ArrowUp") {
-      event.currentTarget.querySelector<HTMLInputElement>(".workspace-search input")?.focus();
+      focusSearch();
     } else {
-      rows[index + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+      rows[index + (event.key === "ArrowUp" ? -1 : 1)]?.focus();
     }
   };
 
@@ -986,7 +1017,7 @@ export function LibraryWorkspace({
             {loading ? <span className="library-scan-indicator" aria-hidden="true"><RefreshIcon size={13} /></span> : null}
             {indexStatus}
           </span> : null}
-          {filtersActive ? <button className="text-button library-reset" type="button" onClick={clearFilters}>
+          {filtersActive && (hasRows || awaitingPlayers) ? <button className="text-button library-reset" type="button" onClick={clearFilters}>
             <CloseIcon size={14} />{words.resetFilters}
           </button> : null}
           <details className="library-roots-menu" ref={rootsMenuRef}>
@@ -1073,11 +1104,11 @@ export function LibraryWorkspace({
         </div>
       ) : (
         <>
-          {(loading || !libraryIsEmpty) ? <div className="library-command-bar">
+          {(loading || !libraryIsEmpty) ? <div ref={searchRef} className="library-command-bar">
             <SearchField value={query} placeholder={words.librarySearch} clearLabel={words.clearSearch} onChange={onQueryChange} />
             <SelectControl label={words.map} value={mapFilter} onChange={onMapFilterChange}
               highlighted={!!mapFilter} leftSection={<MapIcon />}
-              options={[{ value: "", label: words.allMaps }, ...maps.map(map => ({ value: map, label: mapChipName(map) }))]}
+              options={[{ value: "", label: words.allMaps }, ...[...maps.keys()].sort().map(map => ({ value: map, label: mapChipName(map) }))]}
               renderOption={({ option, checked }) => (
                 <>
                   {option.value ? (
@@ -1085,13 +1116,23 @@ export function LibraryWorkspace({
                       <MapArtwork map={option.value} loading="eager" />
                     </span>
                   ) : <MapIcon />}
-                  <span>{option.label}</span>
+                  <span className="library-option-label">{option.label}</span>
+                  {option.value ? <small className="library-option-count">{maps.get(option.value)}</small> : null}
                   {checked ? <CheckIcon size={16} /> : null}
                 </>
               )} />
             <SelectControl label={words.demoSource} value={platformFilter} onChange={onPlatformFilterChange}
               highlighted={!!platformFilter} leftSection={<DisplayIcon />}
-              options={[{ value: "", label: words.allPlatforms }, ...platforms.map(name => ({ value: name, label: platformName(name) }))]} />
+              options={[{ value: "", label: words.allPlatforms }, ...[...platforms.keys()].sort().map(name => ({
+                value: name, label: name === UNKNOWN_PLATFORM ? words.unknownPlatform : platformName(name),
+              }))]}
+              renderOption={({ option, checked }) => (
+                <>
+                  <span className="library-option-label">{option.label}</span>
+                  {option.value ? <small className="library-option-count">{platforms.get(option.value)}</small> : null}
+                  {checked ? <CheckIcon size={16} /> : null}
+                </>
+              )} />
             <SelectControl label={words.librarySort} value={sort} onChange={value => onSortChange(value as LibrarySort)}
               highlighted={sort !== "recent"} leftSection={<SortIcon />}
               options={[
@@ -1131,7 +1172,7 @@ export function LibraryWorkspace({
               </div>
               <ListPagination words={words} total={libraryItems.length} page={visiblePage} onChange={setPage} />
             </>
-          ) : searchingPlayers && (professionals.loading || professionals.error) ? null : (
+          ) : awaitingPlayers ? null : (
             <div className={`library-no-results${libraryIsEmpty ? " is-blank-slate" : ""}`}>
               {!libraryIsEmpty ? <span className="library-blank-mark" aria-hidden="true"><SearchIcon size={22} /></span> : null}
               <strong>{libraryIsEmpty ? words.libraryDirectoryEmptyTitle : words.libraryNoResultsTitle}</strong>

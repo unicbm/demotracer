@@ -62,6 +62,7 @@
 }
 
 .player-analysis-scroll {
+  container-type: size;
   min-width: 0;
   min-height: 0;
   overflow: auto;
@@ -79,7 +80,10 @@
 .player-analysis-index {
   grid-area: 1 / 2;
   position: sticky;
-  top: 0;
+  top: var(--space-3);
+  max-height: calc(100cqh - 2 * var(--space-3));
+  overflow-y: auto;
+  scrollbar-width: thin;
   align-self: start;
   min-width: 0;
   padding: 10px 0 var(--space-6);
@@ -924,26 +928,12 @@
 
 @container player-workspace (max-width: 960px) {
   .player-analysis-layout {
-    grid-template-columns: minmax(0, 1fr) 64px;
-  }
-
-  .player-analysis-index {
-    position: sticky;
-    top: 0;
-    padding: 7px 0 18px;
-    border-left: 1px solid var(--divider-strong);
-    border-bottom: 0;
-  }
-
-  .player-analysis-index > nav {
-    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(150px, 21%, 190px);
   }
 
   .player-analysis-team + .player-analysis-team {
     margin-top: 7px;
     padding-top: 7px;
-    border-top: 1px solid var(--divider);
-    border-left: 0;
   }
 
   .player-analysis-team {
@@ -951,33 +941,13 @@
   }
 
   .player-analysis-team h3 {
-    height: 12px;
-    padding: 0;
-    overflow: visible;
-    font-size: 0;
-    line-height: 12px;
-    text-align: center;
-  }
-
-  .player-analysis-team h3::before {
-    width: 18px;
-    margin: 5px 0 0;
+    padding: 0 var(--space-2) var(--space-1);
+    line-height: 1.35;
   }
 
   .player-analysis-team-list > button {
-    grid-template-columns: 1fr;
-    min-height: 46px;
-    padding: 6px;
-    gap: 0;
-  }
-
-  .player-analysis-index-identity {
-    justify-content: center;
-    gap: 0;
-  }
-
-  .player-analysis-index-identity strong {
-    display: none;
+    min-height: 38px;
+    padding: var(--space-1) var(--space-2);
   }
 
   .player-analysis-main {

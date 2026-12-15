@@ -31,13 +31,42 @@
 .batch-heading { margin-bottom: var(--space-4); color: var(--text-secondary); }
 .batch-heading h1 { color: var(--text-primary); }
 .batch-heading-actions { margin-left: auto; gap: var(--space-1); }
-.batch-heading .batch-size { color: var(--text-tertiary); }
-.batch-notice { font-size: var(--type-detail); color: var(--text-secondary); margin-bottom: var(--space-3); }
+.batch-notice, .batch-outside {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--type-detail);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-3);
+}
+.batch-notice strong, .batch-completed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--weight-medium);
+}
+.batch-notice strong { color: var(--warning); }
+.batch-notice svg { flex: none; }
+.batch-outside {
+  justify-content: space-between;
+  background: var(--accent-soft);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+}
+.batch-outside .text-button { min-height: 28px; font-size: inherit; }
 .batch-tools { margin-bottom: var(--space-4); gap: var(--space-2); }
 .batch-tools .workspace-search { flex: 1; min-width: 12em; }
 .batch-tools .text-button { padding-inline: var(--space-2); }
 .batch-tools .text-button:disabled { color: var(--text-disabled); }
 .batch-tools .secondary-button[aria-pressed="true"] { color: var(--danger); background: var(--danger-soft); }
+.batch-progress { gap: var(--space-3); }
+.batch-progress strong {
+  min-width: 4.5ch;
+  font-size: var(--type-section-large);
+  font-weight: var(--weight-semibold);
+  color: var(--accent-text);
+}
 .batch-workspace progress {
   display: block;
   flex: 1;
@@ -62,15 +91,19 @@
   padding-right: var(--space-4);
 }
 
-.batch-columns, .batch-list { scrollbar-gutter: stable; overflow-y: auto; }
+.batch-columns, .batch-list {
+  scrollbar-gutter: stable;
+  overflow-y: auto;
+  border-inline: 1px solid var(--divider);
+}
 .batch-columns {
   flex: none;
   min-height: max(38px, 2.5em);
   color: var(--text-secondary);
   font-weight: var(--weight-medium);
   background: var(--surface-subtle);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  border-bottom: 1px solid var(--divider-strong);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-block: 1px solid var(--divider);
 }
 .batch-columns > span { font-size: var(--type-detail); }
 .batch-columns > :last-child { text-align: right; }
@@ -79,6 +112,8 @@
   min-height: 0;
   overscroll-behavior: contain;
   border-bottom: 1px solid var(--divider);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--surface-raised);
 }
 .batch-candidate, .batch-job {
   min-height: max(46px, 3.2em);
@@ -113,6 +148,7 @@
 .batch-workspace input[type="checkbox"]:indeterminate::after { content: ""; width: 10px; height: 2px; background: var(--on-accent); }
 .batch-workspace :is(.batch-candidate, .batch-columns) > input:focus-visible { outline-offset: 1px; }
 .batch-workspace input[type="checkbox"]:disabled { opacity: .45; }
+.batch-candidate, .batch-workspace input[type="checkbox"]:enabled { cursor: pointer; }
 .batch-candidate:hover input:not(:disabled) { box-shadow: 0 0 0 3px var(--accent-soft); }
 .batch-candidate:has(:disabled) { color: var(--text-tertiary); cursor: default; }
 .batch-candidate:has(:checked) { background: color-mix(in srgb, var(--accent) 4%, var(--surface-raised)); }
@@ -126,7 +162,14 @@
 .batch-file-name span:last-child { flex-shrink: 0; max-width: 100%; }
 .batch-size, .batch-folder, .batch-job-state { font-size: var(--type-detail); color: var(--text-secondary); }
 .batch-size, .batch-job-state { justify-content: flex-end; white-space: nowrap; }
-.batch-size small { font-size: inherit; color: var(--warning); }
+.batch-size small {
+  font-size: var(--type-caption);
+  color: var(--warning);
+  background: var(--warning-soft);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-xs);
+}
+.batch-candidate:has(:disabled) .batch-size small { color: var(--success); background: var(--success-soft); }
 .batch-job { color: var(--text-tertiary); }
 .batch-job .batch-file-name { color: var(--text-primary); }
 .batch-job-state time { min-width: 4.5ch; text-align: right; }
@@ -146,9 +189,16 @@
 
 .batch-footer {
   justify-content: flex-end;
-  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   gap: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  border: 1px solid var(--divider);
 }
+.batch-workspace .library-pagination + .batch-footer { margin-top: 0; }
+.batch-footer .batch-size { color: var(--text-primary); font-weight: var(--weight-semibold); }
+.batch-completed { margin-right: auto; color: var(--success); font-size: var(--type-detail); }
 .batch-options {
   margin-right: auto;
   display: grid;
@@ -157,15 +207,15 @@
   gap: var(--space-2);
   color: var(--text-secondary);
 }
-.batch-options label[for] { padding-block: var(--space-2); }
+.batch-options label[for] { padding-block: var(--space-2); cursor: pointer; }
+.batch-options label:has(+ .app-switch :disabled) { cursor: default; color: var(--text-disabled); }
 .batch-options .app-switch:not(:last-child) { margin-right: var(--space-4); }
 .batch-footer > button { min-height: 40px; padding-inline: var(--space-5); }
 
 @container batch (width < 51em) {
-  .batch-heading, .batch-tools { margin-bottom: var(--space-2); }
+  .batch-workspace .batch-heading, .batch-tools { margin-bottom: var(--space-2); }
   .batch-candidate, .batch-job { min-height: 2.6em; }
-  .batch-footer { padding-top: var(--space-2); gap: var(--space-2); }
-  .batch-heading .batch-size { display: none; }
+  .batch-footer { padding: var(--space-2) var(--space-3); gap: var(--space-2); margin-top: var(--space-2); }
   .batch-heading-actions { gap: 0; }
   .batch-heading-actions button { padding-inline: var(--space-2); }
   .batch-folder, .batch-columns > :nth-child(3) { display: none; }
@@ -173,4 +223,14 @@
   .batch-options { font-size: var(--type-detail); }
   .batch-options .app-switch:not(:last-child) { margin-right: 0; }
   .batch-job-state progress { width: 4em; }
+}
+
+@container batch (width < 49em) {
+  .batch-options { flex: 1 0 100%; justify-content: space-between; grid-template-columns: repeat(3, minmax(0, auto) auto); }
+  .batch-options label[for] { padding-block: 0; }
+  .batch-options .app-switch:not(:last-child) { margin-right: var(--space-2); }
+}
+@media (max-height: 720px) {
+  .batch-workspace { padding-block: var(--space-3); }
+  .batch-notice, .batch-outside { margin-bottom: var(--space-2); }
 }

@@ -562,6 +562,17 @@ export default function SettingsWorkspace({
               onClick={() => onUiFontSizeChange(uiFontSize + 1)}><PlusIcon size={16} /></button>
           </div>
         </div>
+        <button
+          className="settings-theme-entry"
+          type="button"
+          onClick={openThemeEditor}
+        >
+          <span><strong>{words.themeSettingsTitle}</strong></span>
+          <em><span className="theme-sample" aria-hidden="true">
+            <i style={{ background: palette.primary }} /><i style={{ background: palette.secondary }} /><i style={{ background: palette.success }} />
+          </span>{themeStatus}</em>
+          <ChevronIcon size={15} />
+        </button>
         <SettingLine
           title={words.soundNotifications}
           checked={environment.soundNotifications}
@@ -579,17 +590,6 @@ export default function SettingsWorkspace({
           checked={presenceTelemetryEnabled}
           onChange={onPresenceTelemetryEnabledChange}
         />
-        <button
-          className="settings-theme-entry"
-          type="button"
-          onClick={openThemeEditor}
-        >
-          <span><strong>{words.themeSettingsTitle}</strong></span>
-          <em><span className="theme-sample" aria-hidden="true">
-            <i style={{ background: palette.primary }} /><i style={{ background: palette.secondary }} /><i style={{ background: palette.success }} />
-          </span>{themeStatus}</em>
-          <ChevronIcon size={15} />
-        </button>
       </section>
     </div>
   );

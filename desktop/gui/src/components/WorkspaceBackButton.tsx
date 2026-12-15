@@ -16,6 +16,8 @@ export function WorkspaceBackButton({ label, onClick }: WorkspaceBackButtonProps
   return (
     <Button
       type="button"
+      title={`${label} (Alt+←)`}
+      aria-keyshortcuts="Alt+ArrowLeft"
       variant="subtle"
       color="gray"
       size="compact-md"

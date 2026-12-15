@@ -4,12 +4,14 @@
  * See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useMemo } from "react";
-import { Alert, Badge, Button, Group, Paper, Stack, Switch, Text } from "@mantine/core";
+import { Alert, Group, Switch, Text } from "@mantine/core";
 import type { TextDictionary } from "../i18n";
 import type { AnalysisResult, RoundInfo } from "../types";
-import { AlertIcon } from "../icons";
+import { AlertIcon, ClockIcon, ReplayIcon } from "../icons";
+import { formatDuration } from "../displayFormat";
+import { MapArtwork, mapArtworkStyle, mapChipName } from "./MapArtwork";
 import { RoundTable, type RoundTableLabels } from "./RoundTable";
+import "./round-workspace.css";
 
 interface RoundWorkspaceProps {
   words: TextDictionary;
@@ -17,7 +19,7 @@ interface RoundWorkspaceProps {
   selectedRounds: Set<number>;
   allowSuspicious: boolean;
   convertPending: boolean;
-  onToggleRound: (round: RoundInfo) => void;
+  onSelectRounds: (rounds: RoundInfo[], selected: boolean) => void;
   onRestoreRecommended: () => void;
   onClearSelection: () => void;
   onAllowSuspiciousChange: (checked: boolean) => void;
@@ -30,18 +32,22 @@ export function RoundWorkspace({
   selectedRounds,
   allowSuspicious,
   convertPending,
-  onToggleRound,
+  onSelectRounds,
   onRestoreRecommended,
   onClearSelection,
   onAllowSuspiciousChange,
   formatNumber,
 }: RoundWorkspaceProps) {
-  const recommendedCount = useMemo(() => analysis.rounds.filter((round) => round.status === "recommended").length, [analysis.rounds]);
-  const partialCount = useMemo(() => analysis.rounds.filter((round) => round.status === "partial").length, [analysis.rounds]);
-  const suspiciousCount = analysis.rounds.length - recommendedCount - partialCount;
+  const counts = { recommended: 0, partial: 0, suspicious: 0 };
+  let duration = 0;
+  for (const round of analysis.rounds) {
+    counts[round.status]++;
+    if (selectedRounds.has(round.round)) duration += round.durationSeconds;
+  }
   const labels: RoundTableLabels = {
     caption: words.rounds,
     select: words.selectColumn,
+    selectAll: words.selectAvailableRounds,
     round: words.roundColumn,
     duration: words.durationColumn,
     teams: words.teamsColumn,
@@ -66,13 +72,51 @@ export function RoundWorkspace({
   return (
     <section className="round-workspace" aria-label={words.rounds}>
       <div className="round-selection-panel">
-        <header className="round-selection-heading">
-          <h1>{words.roundSelectionTitle}</h1>
+        <header className="round-selection-heading" style={mapArtworkStyle(analysis.map)}>
+          <MapArtwork map={analysis.map} loading="eager" />
+          <div className="round-source">
+            <h1>{words.roundSelectionTitle}</h1>
+            <div>
+              <strong>{mapChipName(analysis.map)}</strong>
+              <span title={analysis.sourcePath}>{analysis.fileName}</span>
+            </div>
+          </div>
+          <div className="round-summary" aria-live="polite">
+            <strong>{words.selectedCount.replace("{count}", formatNumber(selectedRounds.size))}</strong>
+            <span><ClockIcon size={14} />{formatDuration(duration)}</span>
+          </div>
         </header>
 
-        <Stack gap="sm" p="md">
+        <div className="round-tools" role="group" aria-label={words.adjustRoundSelection}>
+          <button className="secondary-button" type="button" disabled={convertPending} onClick={onRestoreRecommended}>
+            <ReplayIcon size={15} />{words.restoreRecommended}
+          </button>
+          <button className="text-button" type="button" disabled={convertPending || !selectedRounds.size} onClick={onClearSelection}>
+            {words.clearSelection}
+          </button>
+          <div className="round-breakdown">
+            <span className="is-recommended">{words.recommended} {formatNumber(counts.recommended)}</span>
+            {counts.partial > 0 ? <span className="is-partial">{words.partial} {formatNumber(counts.partial)}</span> : null}
+            {counts.suspicious > 0 ? (
+              <Switch
+                className="app-switch round-suspicious-switch"
+                size="sm"
+                withThumbIndicator={false}
+                color="var(--accent)"
+                label={`${words.allowSuspicious} (${formatNumber(counts.suspicious)})`}
+                labelPosition="left"
+                checked={allowSuspicious}
+                disabled={convertPending}
+                onChange={(event) => onAllowSuspiciousChange(event.currentTarget.checked)}
+              />
+            ) : null}
+          </div>
+        </div>
+
+        <div className="round-list">
           {limitedReplay ? (
             <Alert
+              className="round-replay-warning"
               color="yellow"
               variant="light"
               radius="md"
@@ -92,53 +136,16 @@ export function RoundWorkspace({
             </Alert>
           ) : null}
 
-          <Paper className="round-selection-paper" withBorder radius="md">
-            <Group justify="space-between" gap="sm" p="sm" wrap="wrap">
-              <Group gap="xs" wrap="wrap">
-                <Text size="sm" fw={600}>{words.adjustRoundSelection}</Text>
-                {partialCount > 0 ? (
-                  <Badge color="blue" variant="light" size="sm">
-                    {words.partial} {formatNumber(partialCount)}
-                  </Badge>
-                ) : null}
-                {suspiciousCount > 0 ? (
-                  <Badge color="yellow" variant="light" size="sm">
-                    {words.suspicious} {formatNumber(suspiciousCount)}
-                  </Badge>
-                ) : null}
-              </Group>
-
-              <Group gap="xs" wrap="wrap">
-                <Button variant="default" size="xs" disabled={convertPending} onClick={onRestoreRecommended}>
-                  {words.restoreRecommended}
-                </Button>
-                <Button variant="subtle" color="gray" size="xs" disabled={convertPending} onClick={onClearSelection}>
-                  {words.clearSelection}
-                </Button>
-                {suspiciousCount > 0 ? (
-                  <Switch
-                    className="round-suspicious-switch"
-                    size="sm"
-                    label={words.allowSuspicious}
-                    labelPosition="left"
-                    checked={allowSuspicious}
-                    disabled={convertPending}
-                    onChange={(event) => onAllowSuspiciousChange(event.currentTarget.checked)}
-                  />
-                ) : null}
-              </Group>
-            </Group>
-
-            <RoundTable
-              labels={labels}
-              rounds={analysis.rounds}
-              selectedRounds={selectedRounds}
-              allowSuspicious={allowSuspicious}
-              disabled={convertPending}
-              onToggle={onToggleRound}
-            />
-          </Paper>
-        </Stack>
+          <RoundTable
+            key={analysis.analysisId}
+            labels={labels}
+            rounds={analysis.rounds}
+            selectedRounds={selectedRounds}
+            allowSuspicious={allowSuspicious}
+            disabled={convertPending}
+            onSelectRounds={onSelectRounds}
+          />
+        </div>
       </div>
     </section>
   );
