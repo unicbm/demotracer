@@ -36,7 +36,7 @@ jobs:
       - name: Enable dry run
         if: inputs.dry_run
         run: echo 'RENOVATE_DRY_RUN=full' >> "$GITHUB_ENV"
-      - uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d # v48.0.2
+      - uses: renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30 # v48.0.3
         with:
           token: ${{ github.token }}
           renovate-version: 44.132.2
