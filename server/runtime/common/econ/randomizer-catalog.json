@@ -1,12 +1,12 @@
 {
   "source": {
     "repository": "ianlucas/cs2-lib",
-    "commit": "9d316bba28f563845d1796cfc09198daa1939752",
-    "itemDataCommit": "59eabeaf7fba0372c92279808c76ea6cb710df9e",
-    "itemDataIntegrity": "sha512-qO7ThyFakiGp7tXXcDF4keP2e6CYSIxy5uHLfJcdZbfSKjeW6yxNqu4K/LhnxTPeXQH3sHyCn60JaX8wj2pI8w==",
+    "commit": "53d8a5ed22712226effdb56ffadbbbd8144c66d3",
+    "itemDataCommit": "53d8a5ed22712226effdb56ffadbbbd8144c66d3",
+    "itemDataIntegrity": "sha512-P1hGi9wWLFHJzyY7goJYDzMNrlGOfBrsiyttJUOLhxYe9rE8BC0ueccNvvWA+CY/MJrrMjI2t8xtfo0ZE7F6mg==",
     "package": "@ianlucas/cs2-lib",
-    "version": "9.10.0",
-    "integrity": "sha512-KFXyf+mEHWzp0Ko4hteQ6+QsGDvqNqtBi+QrBusLd/R9ycv2ZNfuPKZZF31jJzr51LId5PuqGDQcj7u0DzwuEQ==",
+    "version": "9.13.0",
+    "integrity": "sha512-LT5ulbkB2TGU0TPmnPKnKb1oSgCxA5GxWfQW2Zue/54L84FaAEUm1GiIhWzl13JD8FhhuPrwmOU6XAotOE0Gdw==",
     "proDemo": {
       "logicalMaps": 269,
       "knifeObservations": 741,
@@ -10696,42 +10696,6 @@
           "finish": "Freehand",
           "wearMin": 0,
           "wearMax": 0.48
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -10807,42 +10771,6 @@
         {
           "paintKit": 735,
           "finish": "Night Stripe",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
           "wearMin": 0.06,
           "wearMax": 0.8
         }
@@ -11054,42 +10982,6 @@
           "finish": "Freehand",
           "wearMin": 0,
           "wearMax": 0.48
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -11299,42 +11191,6 @@
           "finish": "Freehand",
           "wearMin": 0,
           "wearMax": 0.48
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -11544,42 +11400,6 @@
           "finish": "Freehand",
           "wearMin": 0,
           "wearMax": 0.48
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -11789,42 +11609,6 @@
           "finish": "Freehand",
           "wearMin": 0,
           "wearMax": 0.48
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -12034,42 +11818,6 @@
           "finish": "Autotronic",
           "wearMin": 0,
           "wearMax": 0.85
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -12279,42 +12027,6 @@
           "finish": "Autotronic",
           "wearMin": 0,
           "wearMax": 0.85
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -12524,42 +12236,6 @@
           "finish": "Autotronic",
           "wearMin": 0,
           "wearMax": 0.85
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -12769,42 +12445,6 @@
           "finish": "Autotronic",
           "wearMin": 0,
           "wearMax": 0.85
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -13014,42 +12654,6 @@
           "finish": "Autotronic",
           "wearMin": 0,
           "wearMax": 0.85
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -13197,42 +12801,6 @@
         {
           "paintKit": 735,
           "finish": "Night Stripe",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
           "wearMin": 0.06,
           "wearMax": 0.8
         }
@@ -13384,42 +12952,6 @@
           "finish": "Night Stripe",
           "wearMin": 0.06,
           "wearMax": 0.8
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -13569,42 +13101,6 @@
           "finish": "Damascus Steel",
           "wearMin": 0,
           "wearMax": 0.5
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -13754,42 +13250,6 @@
           "finish": "Damascus Steel",
           "wearMin": 0,
           "wearMax": 0.5
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -13937,42 +13397,6 @@
         {
           "paintKit": 735,
           "finish": "Night Stripe",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
           "wearMin": 0.06,
           "wearMax": 0.8
         }
@@ -14124,42 +13548,6 @@
           "finish": "Damascus Steel",
           "wearMin": 0,
           "wearMax": 0.5
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -14309,42 +13697,6 @@
           "finish": "Damascus Steel",
           "wearMin": 0,
           "wearMax": 0.5
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -14494,42 +13846,6 @@
           "finish": "Night Stripe",
           "wearMin": 0.06,
           "wearMax": 0.8
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
-          "wearMin": 0.06,
-          "wearMax": 0.8
         }
       ]
     },
@@ -14605,42 +13921,6 @@
         {
           "paintKit": 735,
           "finish": "Night Stripe",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1478,
-          "finish": "Forest DDPAT",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1479,
-          "finish": "Crimson Web",
-          "wearMin": 0.06,
-          "wearMax": 0.8
-        },
-        {
-          "paintKit": 1480,
-          "finish": "Blue Steel",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1481,
-          "finish": "Stained",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1482,
-          "finish": "Case Hardened",
-          "wearMin": 0,
-          "wearMax": 1
-        },
-        {
-          "paintKit": 1483,
-          "finish": "Boreal Forest",
           "wearMin": 0.06,
           "wearMax": 0.8
         }
@@ -74987,6 +74267,106 @@
     },
     {
       "defIndex": 12618,
+      "finish": "gold",
+      "category": 47
+    },
+    {
+      "defIndex": 12711,
+      "finish": "paper",
+      "category": 47
+    },
+    {
+      "defIndex": 12712,
+      "finish": "foil",
+      "category": 47
+    },
+    {
+      "defIndex": 12713,
+      "finish": "holo",
+      "category": 47
+    },
+    {
+      "defIndex": 12714,
+      "finish": "gold",
+      "category": 47
+    },
+    {
+      "defIndex": 12715,
+      "finish": "paper",
+      "category": 47
+    },
+    {
+      "defIndex": 12716,
+      "finish": "foil",
+      "category": 47
+    },
+    {
+      "defIndex": 12717,
+      "finish": "holo",
+      "category": 47
+    },
+    {
+      "defIndex": 12718,
+      "finish": "gold",
+      "category": 47
+    },
+    {
+      "defIndex": 12719,
+      "finish": "paper",
+      "category": 47
+    },
+    {
+      "defIndex": 12720,
+      "finish": "foil",
+      "category": 47
+    },
+    {
+      "defIndex": 12721,
+      "finish": "holo",
+      "category": 47
+    },
+    {
+      "defIndex": 12722,
+      "finish": "gold",
+      "category": 47
+    },
+    {
+      "defIndex": 12723,
+      "finish": "paper",
+      "category": 47
+    },
+    {
+      "defIndex": 12724,
+      "finish": "foil",
+      "category": 47
+    },
+    {
+      "defIndex": 12725,
+      "finish": "holo",
+      "category": 47
+    },
+    {
+      "defIndex": 12726,
+      "finish": "gold",
+      "category": 47
+    },
+    {
+      "defIndex": 12727,
+      "finish": "paper",
+      "category": 47
+    },
+    {
+      "defIndex": 12728,
+      "finish": "foil",
+      "category": 47
+    },
+    {
+      "defIndex": 12729,
+      "finish": "holo",
+      "category": 47
+    },
+    {
+      "defIndex": 12730,
       "finish": "gold",
       "category": 47
     }

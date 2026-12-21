@@ -28,7 +28,14 @@
         "commands": [
           "node server/runtime/common/tools/cs2-lib-data/update.mjs --version {{{newVersion}}}"
         ],
-        "fileFilters": ["server/runtime/common/econ/*.json", "server/runtime/common/tools/cs2-lib-data/source.json"],
+        "fileFilters": [
+          "server/runtime/common/tools/cs2-lib-data/package.json",
+          "server/runtime/common/tools/cs2-lib-data/package-lock.json",
+          "server/runtime/common/tools/cs2-lib-data/source.json",
+          "server/runtime/common/econ/cs2-lib-econ-index.v1.json",
+          "server/runtime/common/econ/randomizer-catalog.json",
+          "desktop/gui/src/data/cs2-cosmetic-catalog.v1.json"
+        ],
         "executionMode": "branch",
         "installTools": { "node": {}, "npm": {} }
       }

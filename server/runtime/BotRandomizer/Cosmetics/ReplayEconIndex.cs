@@ -15,6 +15,7 @@ internal sealed class ReplayEconIndex
 {
     private readonly HashSet<(ushort WeaponDefIndex, uint PaintKit)> _weaponPaints = [];
     private readonly HashSet<(ushort WeaponDefIndex, uint PaintKit)> _legacyWeaponPaints = [];
+    private readonly HashSet<(ushort WeaponDefIndex, uint PaintKit)> _knifePaints = [];
     private readonly HashSet<ushort> _knifeDefinitions = [];
     private readonly HashSet<ushort> _gloveDefinitions = [];
     private readonly HashSet<uint> _agentDefinitions = [];
@@ -42,6 +43,7 @@ internal sealed class ReplayEconIndex
 
         ReadPaintPairs(root, "weapon_paints", result._weaponPaints);
         ReadPaintPairs(root, "legacy_bodygroup_paints", result._legacyWeaponPaints);
+        ReadPaintPairs(root, "knife_paints", result._knifePaints);
         ReadUShortSet(root, "knife_defidx", result._knifeDefinitions);
         ReadUShortSet(root, "glove_defidx", result._gloveDefinitions);
         ReadUIntSet(root, "agent_defidx", result._agentDefinitions);
@@ -50,6 +52,7 @@ internal sealed class ReplayEconIndex
         ReadIntSet(root, "music_kit_ids", result._musicKitIds);
 
         if (result._weaponPaints.Count == 0 ||
+            result._knifePaints.Count == 0 ||
             result._knifeDefinitions.Count == 0 ||
             result._gloveDefinitions.Count == 0 ||
             result._stickerIds.Count == 0 ||
@@ -67,6 +70,7 @@ internal sealed class ReplayEconIndex
     }
 
     internal bool IsKnifeDefinition(ushort defIndex) => _knifeDefinitions.Contains(defIndex);
+    internal bool IsKnifePaint(ushort defIndex, uint paintKit) => _knifePaints.Contains((defIndex, paintKit));
     internal bool IsGloveDefinition(ushort defIndex) => _gloveDefinitions.Contains(defIndex);
     internal bool IsAgentDefinition(uint defIndex) => _agentDefinitions.Contains(defIndex);
     internal bool IsSticker(uint stickerId) => stickerId > 0 && _stickerIds.Contains(stickerId);

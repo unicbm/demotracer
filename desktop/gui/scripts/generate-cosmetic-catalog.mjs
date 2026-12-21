@@ -8,18 +8,18 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import {
+  eventCoins, knifePreviewCommit, readItemSnapshot, source,
+} from "../../../server/runtime/common/tools/cs2-lib-data/item-snapshot.mjs";
 
-const PINNED_COMMIT = "59eabeaf7fba0372c92279808c76ea6cb710df9e";
 const REPOSITORY = "https://github.com/ianlucas/cs2-lib";
 const CDN_BASE_URL = "https://cdn.cstrike.app";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const desktopDirectory = resolve(scriptDirectory, "..");
-const sourceArgument = process.argv[2];
-if (!sourceArgument) {
-  throw new Error("Usage: node desktop/gui/scripts/generate-cosmetic-catalog.mjs <cs2-lib-checkout>");
-}
-const sourceRoot = resolve(sourceArgument);
+const { values, positionals } = parseArgs({ options: { check: { type: "boolean" } }, allowPositionals: true });
+if (positionals.length > 1) throw new Error("Expected at most one cs2-lib checkout");
 const outputPath = join(
   desktopDirectory,
   "src",
@@ -27,8 +27,13 @@ const outputPath = join(
   "cs2-cosmetic-catalog.v1.json",
 );
 
-function readJson(path) {
-  return JSON.parse(readFileSync(path, "utf8"));
+function readCheckout(path) {
+  const snapshotRoot = resolve(path);
+  const commit = execFileSync("git", ["-C", snapshotRoot, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  if (commit !== source.itemDataCommit) {
+    throw new Error(`Expected cs2-lib ${source.itemDataCommit}, found ${commit}`);
+  }
+  return { snapshotRoot, ...readItemSnapshot(snapshotRoot) };
 }
 
 function readGeneratedTranslation(path, exportName) {
@@ -61,22 +66,11 @@ function buildMap(entries) {
   return Object.fromEntries([...output].sort(([left], [right]) => numericKeyCompare(left, right)));
 }
 
-const actualCommit = execFileSync("git", ["-C", sourceRoot, "rev-parse", "HEAD"], {
-  encoding: "utf8",
-}).trim();
-if (actualCommit !== PINNED_COMMIT) {
-  throw new Error(`Expected cs2-lib ${PINNED_COMMIT}, found ${actualCommit}`);
-}
-
-const commitDate = execFileSync(
-  "git",
-  ["-C", sourceRoot, "show", "-s", "--format=%cI", "HEAD"],
-  { encoding: "utf8" },
-).trim();
-const items = readJson(join(sourceRoot, "scripts", "data", "items.json"));
-const english = readJson(join(sourceRoot, "scripts", "data", "english.json"));
+const { CS2_ITEMS: items, english, replayKnives, snapshotRoot } = positionals.length
+  ? readCheckout(positionals[0])
+  : await import("../../../server/runtime/common/tools/cs2-lib-data/source.mjs");
 const schinese = readGeneratedTranslation(
-  join(sourceRoot, "src", "translations", "schinese.ts"),
+  join(snapshotRoot, "src", "translations", "schinese.ts"),
   "schinese",
 );
 const itemsById = new Map(items.map((item) => [item.id, item]));
@@ -118,8 +112,9 @@ const catalog = {
   schemaVersion: 1,
   source: {
     repository: REPOSITORY,
-    commit: PINNED_COMMIT,
-    commitDate,
+    commit: source.itemDataCommit,
+    version: source.version,
+    knifePreviewCommit,
     cdnBaseUrl: CDN_BASE_URL,
   },
   inventorySimulator: {
@@ -133,11 +128,14 @@ const catalog = {
         .map((item) => [String(item.id), stickerSchemaCount(item)]),
     ),
   },
-  items: buildMap(
-    items
+  items: buildMap([
+    ...items
       .filter((item) => mainTypes.has(item.type))
       .map((item) => [`${item.definitionIndex}:${item.variantIndex ?? 0}`, compactEntry(item)]),
-  ),
+    ...replayKnives.map(({ definitionIndex, variantIndex, viewer, imagePath }) => [
+      `${definitionIndex}:${variantIndex}`, compactEntry({ ...viewer, imagePath }),
+    ]),
+  ]),
   agents: buildMap(
     items
       .filter((item) => item.type === "agent")
@@ -159,7 +157,7 @@ const catalog = {
         return [`${item.variantIndex}:${wrappedSticker?.variantIndex ?? 0}`, compactEntry(item)];
       }),
   ),
-  tournamentCoins: readJson(resolve(desktopDirectory, "../../server/runtime/common/tools/cs2-lib-data/tournament-coins.json")).coins,
+  tournamentCoins: eventCoins,
   musicKits: buildMap(
     items
       .filter((item) => item.type === "musickit")
@@ -167,11 +165,18 @@ const catalog = {
   ),
 };
 
-mkdirSync(dirname(outputPath), { recursive: true });
-writeFileSync(outputPath, `${JSON.stringify(catalog)}\n`, "utf8");
+const generated = `${JSON.stringify(catalog)}\n`;
+if (values.check) {
+  if (readFileSync(outputPath, "utf8").replace(/\r\n/g, "\n") !== generated) {
+    throw new Error("Desktop cosmetic catalog is stale. Regenerate it with the runtime catalogs.");
+  }
+} else {
+  mkdirSync(dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, generated, "utf8");
+}
 
 console.log(
-  `Wrote ${outputPath} (${Object.keys(catalog.items).length} items, ` +
+  `${values.check ? "Verified" : "Wrote"} ${outputPath} (${Object.keys(catalog.items).length} items, ` +
     `${Object.keys(catalog.agents).length} agents, ${Object.keys(catalog.stickers).length} stickers, ` +
     `${Object.keys(catalog.charms).length} charms, ${Object.keys(catalog.musicKits).length} music kits).`,
 );

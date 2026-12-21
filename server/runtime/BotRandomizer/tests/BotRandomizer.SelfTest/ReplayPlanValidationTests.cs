@@ -173,6 +173,7 @@ internal static class ReplayPlanValidationTests
                 catalog.Gloves.Any(glove => glove.DefIndex == 4725 && glove.PaintKit == 10085),
             "mismatched paints are valid for another item in the same family");
         RejectChange(p => p.Knife!.PaintKit = 558, "unknown_knife:1:507:558");
+        RejectChange(p => p.Weapons[0].PaintKit = 1478, "unknown_weapon_paint:1:4:1478");
         RejectChange(p => p.Gloves!.PaintKit = 10085, "unknown_gloves:1:5030:10085");
         foreach (var definition in new ushort[] { 506, 526 })
         {
@@ -183,6 +184,24 @@ internal static class ReplayPlanValidationTests
                 { ItemDefinitionIndex = definition, PaintKit = 38, PaintWear = 0.1f };
             Require(Accept([replayOnlyKnife])[1].Policy.Knife!.DefIndex == definition,
                 "a valid replay knife pair does not require a random type weight");
+        }
+        foreach (var definition in RandomizerAssets.KnifeDefIndexByName.Values)
+        {
+            Require(catalog.TryGetKnifePaints(definition, out var paints) &&
+                    paints.All(p => econ.IsKnifePaint(definition, (uint)p.PaintKit)),
+                $"every random finish for knife {definition} remains replayable");
+            for (uint kit = 1478; kit <= 1483; kit++)
+            {
+                Require(!paints.Any(p => p.PaintKit == kit), $"historical pair {definition}:{kit} is replay-only");
+                var historical = Plan();
+                historical.Knife = new()
+                {
+                    ItemDefinitionIndex = definition, PaintKit = kit, PaintSeed = 321, PaintWear = 0.12f
+                };
+                var saved = Accept([historical])[1].Policy.Knife;
+                Require(saved is { Seed: 321, Wear: 0.12f } && saved.DefIndex == definition && saved.PaintKit == kit,
+                    $"the original knife pair {definition}:{kit}, seed and wear survive normalization");
+            }
         }
         RejectChange(p => p.MusicKit = 2, "unknown_music_kit:1:2");
         RejectChange(p => p.Weapons[0].PaintKit = 1, "unknown_weapon_paint:1:4:1");
@@ -199,10 +218,21 @@ internal static class ReplayPlanValidationTests
         mixedStickers.Weapons[0].Stickers = [new() { Slot = 1, StickerId = uint.MaxValue }, mixedStickers.Weapons[0].Stickers[0]];
         Require(Accept([mixedStickers])[1].Policy.Weapons[4].Stickers.Single().DefIndex == 7887,
             "unknown stickers leave recognized stickers on the weapon");
+        for (uint id = 12711; id <= 12730; id++)
+        {
+            var champion = FullPlan();
+            champion.Weapons[0].Stickers[0].StickerId = id;
+            champion.Weapons[0].Keychains[0].StickerId = id;
+            var normalized = Accept([champion])[1].Policy.Weapons[4];
+            Require(normalized.Stickers.Single().DefIndex == id &&
+                    normalized.Keychains.Single() is { DefIndex: 37 } slab && slab.Sticker == id,
+                $"Champion sticker {id} survives both on the weapon and inside its sticker slab");
+        }
         RejectChange(p => p.Weapons[0].Stickers[0].Schema = 5, "invalid_sticker:1:4");
         RejectChange(p => p.Weapons[0].Stickers[0].OffsetX = float.PositiveInfinity, "invalid_sticker:1:4");
         RejectChange(p => p.Weapons[0].Keychains[0].Slot = 1, "invalid_keychain:1:4");
         RejectChange(p => p.Weapons[0].Keychains[0].KeychainId = uint.MaxValue, "invalid_keychain:1:4");
+        RejectChange(p => p.Weapons[0].Keychains[0].StickerId = uint.MaxValue, "invalid_keychain:1:4");
         RejectChange(p => p.Weapons[0].Keychains[0].OffsetZ = float.NaN, "invalid_keychain:1:4");
         Require(bots.Count == 2 && bots[1] == new ReplayPlanBot(11, 3),
             "normalizing and rejecting plans does not mutate resolved bot identities");

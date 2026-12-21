@@ -8,7 +8,7 @@ import {
   CS2_PAINTABLE_ITEMS,
   CS2RarityColorOrder,
 } from "@ianlucas/cs2-lib";
-import { source, integrity, itemDataIntegrity, econPath, CS2_ITEMS, eventCoins } from "./source.mjs";
+import { source, integrity, itemDataIntegrity, econPath, CS2_ITEMS, eventCoins, replayKnives } from "./source.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,6 +143,13 @@ function replayEquipmentDefinitions() {
 }
 
 const weaponPaintPairs = weaponPaints();
+const knifePaintPairs = CS2_ITEMS.filter(item => item.type === "melee" && item.variantIndex > 0)
+  .concat(replayKnives)
+  .map(item => ({
+    weapon_defidx: requirePositiveInteger(item.definitionIndex, "def", item),
+    paint_kit: requirePositiveInteger(item.variantIndex, "index", item),
+  }))
+  .sort((a, b) => a.weapon_defidx - b.weapon_defidx || a.paint_kit - b.paint_kit);
 const legacyBodygroupPaintPairs = weaponPaints((item) => item.isLegacyModel === true).map(
   ({ weapon_defidx, paint_kit }) => ({ weapon_defidx, paint_kit }),
 );
@@ -152,7 +159,8 @@ const paintKitIds = sortedUnique(
       CS2_PAINTABLE_ITEMS.includes(item.type) &&
       Number.isSafeInteger(item.variantIndex) &&
       item.variantIndex > 0,
-  ).map((item) => requirePositiveInteger(item.variantIndex, "index", item)),
+  ).map((item) => requirePositiveInteger(item.variantIndex, "index", item))
+    .concat(replayKnives.map(item => item.variantIndex)),
 );
 const replayEquipmentDefIndices = sortedUnique(
   CS2_ITEMS.filter((item) =>
@@ -191,10 +199,11 @@ const index = {
     repository: REPOSITORY,
   },
   generation_policy:
-    "Generated from pinned cs2-lib item data and Valve tournament coin definitions.",
+    "Generated from pinned cs2-lib item data, historical knife finishes and Valve tournament coin definitions.",
   id_space_warning:
     "Do not compare IDs across arrays unless the array name/domain matches.",
   weapon_paints: weaponPaintPairs,
+  knife_paints: knifePaintPairs,
   legacy_bodygroup_paints: legacyBodygroupPaintPairs,
   paint_kit_ids: paintKitIds,
   replay_equipment_defidx: replayEquipmentDefIndices,
@@ -208,6 +217,7 @@ const index = {
   scoreboard_flair_defidx: scoreboardFlairDefIndices,
   counts: {
     weapon_paints: weaponPaintPairs.length,
+    knife_paints: knifePaintPairs.length,
     legacy_bodygroup_paints: legacyBodygroupPaintPairs.length,
     paint_kit_ids: paintKitIds.length,
     replay_equipment_defidx: replayEquipmentDefIndices.length,

@@ -1,8 +1,8 @@
 {
   "package": "@ianlucas/cs2-lib",
-  "version": "9.10.0",
-  "commit": "9d316bba28f563845d1796cfc09198daa1939752",
-  "itemDataCommit": "59eabeaf7fba0372c92279808c76ea6cb710df9e",
+  "version": "9.13.0",
+  "commit": "53d8a5ed22712226effdb56ffadbbbd8144c66d3",
+  "itemDataCommit": "53d8a5ed22712226effdb56ffadbbbd8144c66d3",
   "randomizerRepository": "ed0ard/CS2-Bot-Randomizer",
   "randomizerCommit": "6e9986270aac9c0405a7430a2f26727e7aff3c48"
 }

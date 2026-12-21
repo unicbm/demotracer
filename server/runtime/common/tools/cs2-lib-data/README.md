@@ -3,10 +3,16 @@
 The locked cs2-lib source archive supplies item records and translations. The
 published npm package supplies enum constants. Valve scoreboard coin definitions
 omitted by cs2-lib are recorded with provenance in `tournament-coins.json`.
-Together they are the data source for `../../econ/cs2-lib-econ-index.v1.json` and
-`../../econ/randomizer-catalog.json`. The converter, playback plugin, and
-maintained Randomizer consume these shared projections; no game files or demo
-corpus are needed to regenerate them.
+One update generates the replay index and Randomizer catalog in `../../econ/`
+and the [GUI catalog](../../../../../desktop/gui/src/data/README.md).
+The local `.npmrc` permits direct tarball dependencies for the pinned GitHub
+archive. No game files or demos are needed.
+
+`replay-knife-finishes.json` preserves the original knife and paint-kit pairs
+and preview paths for finishes consolidated upstream. Generation checks each
+pair against the upstream ID registry. Replay keeps the recorded paint kit.
+External previews use the corresponding current item ID. Only current variants
+enter the random pool.
 
 ```powershell
 npm.cmd ci --ignore-scripts
@@ -16,16 +22,14 @@ npm.cmd test
 
 Run `node update.mjs --check-only` to inspect the latest stable
 package without modifying files. To prepare a candidate, omit `--check-only`, or
-pass `--version 9.2.0` to reproduce a specific published version. The script pins
+pass `--version 9.13.0` to select a specific published version. The script pins
 the npm version and source commit, disables package lifecycle scripts, and
-generates and checks both outputs. It does not update provider source, commit,
-push, open pull requests, or publish releases. A failed generation can leave
-partial candidate files; inspect the diff before committing.
+generates and checks all three outputs. Rerun the same version to recover
+from an interrupted generation. Use `npm.cmd run generate` to regenerate
+from an installed snapshot without changing pins.
 
-Review `source.json`, `package.json`, `package-lock.json`, and both `econ/`
-outputs together. Consumers use these files directly from
-`server/runtime/common`; run the affected converter and playback checks before
-committing generated data changes.
+Review `source.json`, `package.json`, `package-lock.json` and the three outputs
+together. Run the affected converter, GUI and playback checks before committing.
 
 `randomizer-policy.json` retains aggregate knife preferences, historical demo
 provenance, and default music-kit exclusions. Updating item availability does
