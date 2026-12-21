@@ -27,25 +27,25 @@
   "dependencies": {
     "@fontsource-variable/noto-sans": "5.3.1",
     "@fontsource-variable/noto-sans-sc": "5.3.2",
-    "@mantine/core": "9.9.0",
-    "@mantine/hooks": "9.9.0",
+    "@mantine/core": "9.9.1",
+    "@mantine/hooks": "9.9.1",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-process": "2.4.0",
     "@tauri-apps/plugin-updater": "2.12.0",
     "csgo-sharecode": "7.0.1",
-    "flag-icons": "7.6.0",
+    "flag-icons": "7.8.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.11.5",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "i18n-iso-countries": "7.14.0",
-    "playwright-core": "1.65.2",
+    "playwright-core": "1.66.0",
     "typescript": "6.0.3",
-    "vite": "8.4.1"
+    "vite": "8.4.2"
   }
 }
