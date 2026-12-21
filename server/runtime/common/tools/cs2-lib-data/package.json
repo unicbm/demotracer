@@ -6,12 +6,12 @@
     "node": ">=20"
   },
   "scripts": {
-    "generate": "node generate-econ-index.mjs && node generate-randomizer-catalog.mjs",
-    "check": "node generate-econ-index.mjs --check && node generate-randomizer-catalog.mjs --check",
+    "generate": "node generate-econ-index.mjs && node generate-randomizer-catalog.mjs && node ../../../../../desktop/gui/scripts/generate-cosmetic-catalog.mjs",
+    "check": "node generate-econ-index.mjs --check && node generate-randomizer-catalog.mjs --check && node ../../../../../desktop/gui/scripts/generate-cosmetic-catalog.mjs --check",
     "test": "node --test catalog.test.mjs"
   },
   "dependencies": {
-    "@ianlucas/cs2-lib": "9.10.0",
-    "cs2-item-snapshot": "https://codeload.github.com/ianlucas/cs2-lib/tar.gz/59eabeaf7fba0372c92279808c76ea6cb710df9e"
+    "@ianlucas/cs2-lib": "9.13.0",
+    "cs2-item-snapshot": "https://codeload.github.com/ianlucas/cs2-lib/tar.gz/53d8a5ed22712226effdb56ffadbbbd8144c66d3"
   }
 }

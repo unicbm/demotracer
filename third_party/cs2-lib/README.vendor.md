@@ -6,12 +6,15 @@ catalog and English/Simplified Chinese translations maintained by
 `server/runtime/common/econ/cs2-lib-econ-index.v1.json` is a smaller cross-runtime projection
 of that project's exported item catalog.
 
-The runtime and GUI item projections use the CS2 build 2000946 item snapshot
-`59eabeaf7fba0372c92279808c76ea6cb710df9e`. The runtime generator locks the
-archive integrity and uses the published npm package for enum constants.
-Valve tournament coin definitions and localized names supplement this snapshot.
+The runtime, Randomizer and GUI share the snapshot pinned in
+[`source.json`](../../server/runtime/common/tools/cs2-lib-data/source.json).
+The lockfile records the archive integrity and the npm package for enum constants.
+[`replay-knife-finishes.json`](../../server/runtime/common/tools/cs2-lib-data/replay-knife-finishes.json)
+preserves knife pairs and preview paths from cs2-lib revision
+`59eabeaf7fba0372c92279808c76ea6cb710df9e` for older demos.
+Valve tournament coin definitions and localized names supplement the snapshot.
 
-The generated file retains only identifiers, localized display names,
+The GUI catalog retains only identifiers, localized display names,
 rarity colors, viewer identifiers, and content-hashed CDN image paths needed
 by the desktop evidence viewer. It includes weapon, agent, sticker, charm, and
 music-kit lookup entries. No

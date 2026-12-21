@@ -141,12 +141,11 @@ internal sealed class ReplayPlanValidator(CosmeticCatalog catalog, ReplayEconInd
         reason = string.Empty;
         if (requested is null)
             return true;
-        // Catalog pairs include every pinned variant, independently of random type weights.
+        // Historical finishes can be replayed even after leaving the random pool.
         if (requested.ItemDefinitionIndex is <= 0 or > ushort.MaxValue ||
             !econ.IsKnifeDefinition((ushort)requested.ItemDefinitionIndex) ||
             !RandomizerAssets.KnifeDefIndexByName.Values.Contains((ushort)requested.ItemDefinitionIndex) ||
-            !catalog.TryGetKnifePaints((ushort)requested.ItemDefinitionIndex, out var paints) ||
-            requested.PaintKit != 0 && !paints.Any(paint => paint.PaintKit == requested.PaintKit))
+            requested.PaintKit != 0 && !econ.IsKnifePaint((ushort)requested.ItemDefinitionIndex, requested.PaintKit))
         {
             return Fail($"unknown_knife:{slot}:{requested.ItemDefinitionIndex}:{requested.PaintKit}", out reason);
         }

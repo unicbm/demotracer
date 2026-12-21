@@ -15,8 +15,14 @@ of the revision in [`pro-steamid-catalog-source.json`](../../pro-steamid-catalog
 
 ```powershell
 node desktop/gui/scripts/import-pro-steamid-catalog.mjs <cs2-pro-steamid-lib>
-node desktop/gui/scripts/generate-cosmetic-catalog.mjs <cs2-lib-checkout>
 ```
+
+Refresh cosmetics together with the runtime catalogs using the
+[shared updater](../../../../server/runtime/common/tools/cs2-lib-data/README.md).
+To verify only the GUI projection, run
+`node desktop/gui/scripts/generate-cosmetic-catalog.mjs --check` after installing
+the updater dependencies. An optional positional argument selects a local
+cs2-lib checkout at the pinned revision.
 
 The identity importer reads committed data offline. The pinned registry is the
 only professional identity source; the former BotHider-derived supplement and

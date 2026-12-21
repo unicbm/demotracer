@@ -4,14 +4,14 @@
   "description": "Generated runtime projection of the pinned @ianlucas/cs2-lib item catalog for DemoTracer.",
   "source": {
     "package": "@ianlucas/cs2-lib",
-    "version": "9.10.0",
-    "commit": "9d316bba28f563845d1796cfc09198daa1939752",
-    "itemDataCommit": "59eabeaf7fba0372c92279808c76ea6cb710df9e",
-    "itemDataIntegrity": "sha512-qO7ThyFakiGp7tXXcDF4keP2e6CYSIxy5uHLfJcdZbfSKjeW6yxNqu4K/LhnxTPeXQH3sHyCn60JaX8wj2pI8w==",
-    "integrity": "sha512-KFXyf+mEHWzp0Ko4hteQ6+QsGDvqNqtBi+QrBusLd/R9ycv2ZNfuPKZZF31jJzr51LId5PuqGDQcj7u0DzwuEQ==",
+    "version": "9.13.0",
+    "commit": "53d8a5ed22712226effdb56ffadbbbd8144c66d3",
+    "itemDataCommit": "53d8a5ed22712226effdb56ffadbbbd8144c66d3",
+    "itemDataIntegrity": "sha512-P1hGi9wWLFHJzyY7goJYDzMNrlGOfBrsiyttJUOLhxYe9rE8BC0ueccNvvWA+CY/MJrrMjI2t8xtfo0ZE7F6mg==",
+    "integrity": "sha512-LT5ulbkB2TGU0TPmnPKnKb1oSgCxA5GxWfQW2Zue/54L84FaAEUm1GiIhWzl13JD8FhhuPrwmOU6XAotOE0Gdw==",
     "repository": "https://github.com/ianlucas/cs2-lib"
   },
-  "generation_policy": "Generated from pinned cs2-lib item data and Valve tournament coin definitions.",
+  "generation_policy": "Generated from pinned cs2-lib item data, historical knife finishes and Valve tournament coin definitions.",
   "id_space_warning": "Do not compare IDs across arrays unless the array name/domain matches.",
   "weapon_paints": [
     {
@@ -7293,6 +7293,2712 @@
       "weapon_defidx": 64,
       "paint_kit": 1445,
       "rarity": 3
+    }
+  ],
+  "knife_paints": [
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 558
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 563
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 573
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 578
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 580
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 500,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 503,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 559
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 564
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 574
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 578
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 580
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 505,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 560
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 565
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 575
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 578
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 580
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 506,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 561
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 566
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 576
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 578
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 582
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 507,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 411
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 562
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 567
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 577
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 579
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 581
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 508,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 411
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 579
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 581
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 620
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1107
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1112
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1117
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 509,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 411
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 579
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 581
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 621
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1106
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1111
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1116
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 512,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 411
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 579
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 581
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1104
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1109
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1114
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 514,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 411
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 579
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 581
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 617
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 618
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 619
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1105
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1110
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1115
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 515,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 40
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 411
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 568
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 569
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 570
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 571
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 572
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 579
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 581
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 617
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 618
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 619
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1108
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1113
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1118
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 516,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 621
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 517,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 518,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 857
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 519,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 857
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 520,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 521,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 857
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 522,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 852
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 853
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 854
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 855
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 856
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 858
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 523,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 98
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 409
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 410
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 413
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 414
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 415
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 416
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 417
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 418
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 419
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 420
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 421
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 525,
+      "paint_kit": 1483
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 5
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 12
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 38
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 42
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 43
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 44
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 59
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 72
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 77
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 143
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 175
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 735
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 1478
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 1479
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 1480
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 1481
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 1482
+    },
+    {
+      "weapon_defidx": 526,
+      "paint_kit": 1483
     }
   ],
   "legacy_bodygroup_paints": [
@@ -24788,7 +27494,27 @@
     12615,
     12616,
     12617,
-    12618
+    12618,
+    12711,
+    12712,
+    12713,
+    12714,
+    12715,
+    12716,
+    12717,
+    12718,
+    12719,
+    12720,
+    12721,
+    12722,
+    12723,
+    12724,
+    12725,
+    12726,
+    12727,
+    12728,
+    12729,
+    12730
   ],
   "keychain_ids": [
     1,
@@ -25428,6 +28154,12 @@
     5177,
     5178,
     5179,
+    5182,
+    5183,
+    5184,
+    5185,
+    5186,
+    5187,
     5226,
     5227,
     5228,
@@ -25603,6 +28335,7 @@
   ],
   "counts": {
     "weapon_paints": 1456,
+    "knife_paints": 676,
     "legacy_bodygroup_paints": 899,
     "paint_kit_ids": 1485,
     "replay_equipment_defidx": 64,
@@ -25610,10 +28343,10 @@
     "knife_defidx": 22,
     "glove_defidx": 10,
     "agent_defidx": 65,
-    "sticker_ids": 11917,
+    "sticker_ids": 11937,
     "keychain_ids": 82,
     "music_kit_ids": 109,
-    "scoreboard_flair_defidx": 614,
+    "scoreboard_flair_defidx": 620,
     "weapon_paint_rarities": 1456
   }
 }

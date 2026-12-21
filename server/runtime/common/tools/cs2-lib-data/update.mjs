@@ -26,12 +26,13 @@ if (!/^\d+\.\d+\.\d+$/.test(metadata.version) || !/^[a-f0-9]{40}$/.test(metadata
     (values.version !== 'latest' && metadata.version !== values.version)) {
   throw new Error('Package metadata must contain the requested stable version and source commit');
 }
+const dataChanged = source.version !== metadata.version || source.commit !== metadata.gitHead;
 const report = JSON.stringify({
   package: source.package,
   previousVersion: source.version,
   candidateVersion: metadata.version,
   candidateCommit: metadata.gitHead,
-  dataChanged: source.version !== metadata.version || source.commit !== metadata.gitHead,
+  dataChanged,
   reviewedRandomizerCommit: source.randomizerCommit,
 }, null, 2);
 console.log(report);
@@ -40,12 +41,17 @@ if (values.report) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${report}\n`);
 }
-if (!values['check-only'] && (metadata.version !== source.version || metadata.gitHead !== source.commit)) {
-  npm(['install', '--save-exact', '--ignore-scripts', `@ianlucas/cs2-lib@${metadata.version}`,
-    `cs2-item-snapshot@https://codeload.github.com/ianlucas/cs2-lib/tar.gz/${metadata.gitHead}`]);
-  source.version = metadata.version;
-  source.commit = metadata.gitHead;
-  source.itemDataCommit = metadata.gitHead;
-  writeFileSync(sourcePath, `${JSON.stringify(source, null, 2)}\n`);
+if (!values['check-only']) {
+  if (dataChanged) {
+    npm(['install', '--save-exact', '--ignore-scripts', `@ianlucas/cs2-lib@${metadata.version}`,
+      `cs2-item-snapshot@https://codeload.github.com/ianlucas/cs2-lib/tar.gz/${metadata.gitHead}`]);
+    source.version = metadata.version;
+    source.commit = metadata.gitHead;
+    source.itemDataCommit = metadata.gitHead;
+    writeFileSync(sourcePath, `${JSON.stringify(source, null, 2)}\n`);
+  } else {
+    // A previous run may have stopped after writing the pin but before generating all catalogs.
+    npm(['ci', '--ignore-scripts']);
+  }
   for (const task of ['generate', 'check', 'test']) npm(['run', task]);
 }
